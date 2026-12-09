@@ -3,23 +3,41 @@
 //  PaperTrader
 //
 
-import Domain
 import SwiftUI
 
-/// Temporary root screen that proves the app links PaperTraderCore.
-/// Replaced by the TabView (Trade, Portfolio, History, Settings) in the UI step.
+enum AppTab: Hashable {
+    case trade
+    case portfolio
+    case history
+    case settings
+}
+
+/// The app's four tabs.
 struct RootView: View {
+    let container: AppContainer
+    @State private var selectedTab: AppTab = .trade
+
     var body: some View {
-        VStack(spacing: 8) {
-            Text("PaperTrader")
-                .font(.largeTitle.bold())
-            Text("Starting balance: \(MoneyFormat.usd(Wallet.starting.usd))")
-            Text("Starting BTC: \(MoneyFormat.btc(Wallet.starting.btc))")
+        TabView(selection: $selectedTab) {
+            TradeView()
+                .tabItem { Label("Trade", systemImage: "chart.line.uptrend.xyaxis") }
+                .tag(AppTab.trade)
+
+            PortfolioView()
+                .tabItem { Label("Portfolio", systemImage: "wallet.pass") }
+                .tag(AppTab.portfolio)
+
+            HistoryView()
+                .tabItem { Label("History", systemImage: "list.bullet.rectangle") }
+                .tag(AppTab.history)
+
+            SettingsView()
+                .tabItem { Label("Settings", systemImage: "gearshape") }
+                .tag(AppTab.settings)
         }
-        .padding()
     }
 }
 
 #Preview {
-    RootView()
+    RootView(container: .preview())
 }
