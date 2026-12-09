@@ -17,14 +17,22 @@ final class AppContainer {
     let market: any MarketRepository
     let tradingService: TradingService
     let priceRecorder: LastPriceRecorder
+    /// Shared UI state: one live market subscription and one portfolio for every screen.
+    let marketStore: MarketStore
+    let portfolioStore: PortfolioStore
     /// Set if the on-device database could not be opened. The app then runs on an in-memory store,
     /// so it stays usable, and the UI can warn that trades will not be saved.
     let storageError: (any Error)?
 
     init(market: any MarketRepository, portfolio: any PortfolioRepository, storageError: (any Error)? = nil) {
+        // Built as locals first: a class cannot read its own properties until all of them are set.
+        let tradingService = TradingService(repository: portfolio)
+        let priceRecorder = LastPriceRecorder(repository: portfolio)
         self.market = market
-        self.tradingService = TradingService(repository: portfolio)
-        self.priceRecorder = LastPriceRecorder(repository: portfolio)
+        self.tradingService = tradingService
+        self.priceRecorder = priceRecorder
+        self.marketStore = MarketStore(market: market, priceRecorder: priceRecorder)
+        self.portfolioStore = PortfolioStore(service: tradingService)
         self.storageError = storageError
     }
 

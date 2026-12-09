@@ -3,6 +3,7 @@
 //  PaperTrader
 //
 
+import Domain
 import SwiftUI
 
 enum AppTab: Hashable {
@@ -12,18 +13,32 @@ enum AppTab: Hashable {
     case settings
 }
 
-/// The app's four tabs.
+/// The app's four tabs. Also starts the long-running work (market stream, portfolio load);
+/// each `.task` is cancelled automatically if this view goes away.
 struct RootView: View {
     let container: AppContainer
+
     @State private var selectedTab: AppTab = .trade
+    @State private var tradeViewModel: TradeViewModel
+    @State private var portfolioViewModel: PortfolioViewModel
+
+    init(container: AppContainer) {
+        self.container = container
+        _tradeViewModel = State(initialValue: TradeViewModel(
+            market: container.marketStore, portfolio: container.portfolioStore
+        ))
+        _portfolioViewModel = State(initialValue: PortfolioViewModel(
+            market: container.marketStore, portfolio: container.portfolioStore
+        ))
+    }
 
     var body: some View {
         TabView(selection: $selectedTab) {
-            TradeView()
+            TradeView(viewModel: tradeViewModel)
                 .tabItem { Label("Trade", systemImage: "chart.line.uptrend.xyaxis") }
                 .tag(AppTab.trade)
 
-            PortfolioView()
+            PortfolioView(viewModel: portfolioViewModel)
                 .tabItem { Label("Portfolio", systemImage: "wallet.pass") }
                 .tag(AppTab.portfolio)
 
@@ -35,6 +50,9 @@ struct RootView: View {
                 .tabItem { Label("Settings", systemImage: "gearshape") }
                 .tag(AppTab.settings)
         }
+        .task { await container.portfolioStore.load() }
+        .task { await container.marketStore.observe() }
+        .task { await container.market.start() }
     }
 }
 
