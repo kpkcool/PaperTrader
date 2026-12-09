@@ -6,6 +6,10 @@
 	objectVersion = 77;
 	objects = {
 
+/* Begin PBXBuildFile section */
+		0CA1F0C0DE00000000000003 /* PaperTraderCore in Frameworks */ = {isa = PBXBuildFile; productRef = 0CA1F0C0DE00000000000002 /* PaperTraderCore */; };
+/* End PBXBuildFile section */
+
 /* Begin PBXContainerItemProxy section */
 		17CC576230C9C9E7002E102C /* PBXContainerItemProxy */ = {
 			isa = PBXContainerItemProxy;
@@ -52,6 +56,7 @@
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				0CA1F0C0DE00000000000003 /* PaperTraderCore in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -112,6 +117,7 @@
 			);
 			name = PaperTrader;
 			packageProductDependencies = (
+				0CA1F0C0DE00000000000002 /* PaperTraderCore */,
 			);
 			productName = PaperTrader;
 			productReference = 17CC575430C9C9E6002E102C /* PaperTrader.app */;
@@ -195,6 +201,9 @@
 			);
 			mainGroup = 17CC574B30C9C9E6002E102C;
 			minimizedProjectReferenceProxies = 1;
+			packageReferences = (
+				0CA1F0C0DE00000000000001 /* XCLocalSwiftPackageReference "Packages/PaperTraderCore" */,
+			);
 			preferredProjectObjectVersion = 77;
 			productRefGroup = 17CC575530C9C9E6002E102C /* Products */;
 			projectDirPath = "";
@@ -582,6 +591,20 @@
 			defaultConfigurationName = Release;
 		};
 /* End XCConfigurationList section */
+
+/* Begin XCLocalSwiftPackageReference section */
+		0CA1F0C0DE00000000000001 /* XCLocalSwiftPackageReference "Packages/PaperTraderCore" */ = {
+			isa = XCLocalSwiftPackageReference;
+			relativePath = Packages/PaperTraderCore;
+		};
+/* End XCLocalSwiftPackageReference section */
+
+/* Begin XCSwiftPackageProductDependency section */
+		0CA1F0C0DE00000000000002 /* PaperTraderCore */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = PaperTraderCore;
+		};
+/* End XCSwiftPackageProductDependency section */
 	};
 	rootObject = 17CC574C30C9C9E6002E102C /* Project object */;
 }
