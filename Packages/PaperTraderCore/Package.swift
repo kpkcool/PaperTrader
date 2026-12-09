@@ -24,5 +24,7 @@ let package = Package(
         .target(name: "UseCases", dependencies: ["Domain"], path: "Sources/UseCases"),
 
         .testTarget(name: "DomainTests", dependencies: ["Domain"], path: "Tests/DomainTests"),
+        .testTarget(name: "DataLayerTests", dependencies: ["DataLayer", "Domain"], path: "Tests/DataLayerTests"),
+        .testTarget(name: "UseCasesTests", dependencies: ["UseCases", "Domain"], path: "Tests/UseCasesTests"),
     ]
 )
