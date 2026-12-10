@@ -39,6 +39,12 @@ final class PortfolioViewModel {
         return price.usdValue(of: wallet.btc, rounding: .down)
     }
 
+    /// Share of the total value held in BTC, 0...1, for the allocation bar. Display only.
+    var bitcoinShare: Double? {
+        guard let total = totalValue, total.rawValue > 0, let btc = bitcoinValue else { return nil }
+        return min(max(Double(btc.rawValue) / Double(total.rawValue), 0), 1)
+    }
+
     /// Gain or loss against the $10,000 every account starts with.
     var profitAndLoss: USDCents? {
         totalValue?.subtracting(Wallet.starting.usd)

@@ -14,15 +14,17 @@ final class TradeViewModel {
     let market: MarketStore
     let portfolio: PortfolioStore
 
+    var side: TradeSide = .buy
     /// What the user typed, in `unit`.
     var amountText = ""
     var unit: OrderAmount.Unit = .usd
 
-    /// The side being executed right now; nil when idle. Buttons are disabled while it is set.
-    private(set) var executingSide: TradeSide?
+    private(set) var isExecuting = false
     /// The last successful trade, shown as a confirmation with its locked price.
     private(set) var lastTrade: Trade?
     private(set) var errorMessage: String?
+    /// Bumped on every failed order, so the view can play an error haptic.
+    private(set) var failureCount = 0
 
     init(market: MarketStore, portfolio: PortfolioStore) {
         self.market = market
@@ -33,11 +35,37 @@ final class TradeViewModel {
 
     var livePrice: Price? { market.snapshot.lastTick?.price }
     var wallet: Wallet? { portfolio.portfolio?.wallet }
-    var isExecuting: Bool { executingSide != nil }
 
-    var canSubmit: Bool {
-        livePrice != nil && wallet != nil && !isExecuting
-            && !amountText.trimmingCharacters(in: .whitespaces).isEmpty
+    var hasAmount: Bool { !amountText.trimmingCharacters(in: .whitespaces).isEmpty }
+
+    var canSubmit: Bool { waitingReason == nil && hasAmount && !isExecuting }
+
+    /// Something the app is still waiting for before any order is possible, shown on the button.
+    /// An empty amount is not listed here: the button just stays disabled until one is typed.
+    var waitingReason: String? {
+        if livePrice == nil { return "Waiting for live price…" }
+        if wallet == nil { return "Loading portfolio…" }
+        return nil
+    }
+
+    /// The trade the user closed the confirmation for. Kept separate from `lastTrade`, which also drives
+    /// the success haptic: clearing `lastTrade` would count as a change and buzz again.
+    private var dismissedTradeID: UUID?
+
+    /// `lastTrade`, while it is still the newest trade (a reset from Settings removes it) and not dismissed.
+    var confirmation: Trade? {
+        guard let lastTrade, lastTrade.id != dismissedTradeID,
+              portfolio.portfolio?.trades.first?.id == lastTrade.id else { return nil }
+        return lastTrade
+    }
+
+    /// Live price minus the open of the first candle on the chart (about one hour ago).
+    var hourChange: (difference: USDCents, reference: USDCents)? {
+        guard let price = livePrice,
+              let first = market.snapshot.candles.suffix(CandlestickChart.visibleCount).first else { return nil }
+        let reference = USDCents(first.open.centsPerBitcoin)
+        guard let difference = USDCents(price.centsPerBitcoin).subtracting(reference) else { return nil }
+        return (difference, reference)
     }
 
     /// The other side of the order at the live price, e.g. "≈ 0.00200000 BTC" for "$100".
@@ -52,29 +80,52 @@ final class TradeViewModel {
         }
     }
 
-    // MARK: - Actions
-
-    /// Fills the whole balance of the selected unit: all USD (max buy) or all BTC (max sell).
-    func fillMax() {
-        guard let wallet else { return }
-        amountText = switch unit {
-        case .usd: MoneyFormat.plain(wallet.usd)
-        case .btc: MoneyFormat.plain(wallet.btc)
+    /// What the selected side spends: USD when buying, BTC when selling.
+    var availableText: String? {
+        guard let wallet else { return nil }
+        return switch side {
+        case .buy: "\(MoneyFormat.usd(wallet.usd)) available"
+        case .sell: "\(MoneyFormat.btc(wallet.btc)) available"
         }
-        errorMessage = nil
     }
 
-    func unitChanged() {
+    // MARK: - Actions
+
+    func toggleUnit() {
+        unit = unit == .usd ? .btc : .usd
         // An amount typed as dollars means something else as bitcoin, so start fresh.
         amountText = ""
         errorMessage = nil
     }
 
-    func submit(_ side: TradeSide) async {
+    func dismissConfirmation() {
+        dismissedTradeID = lastTrade?.id
+    }
+
+    func sideChanged() {
+        errorMessage = nil
+    }
+
+    /// Fills a share of what the selected side spends: buying uses USD, selling uses BTC.
+    /// Rounded down, so 100% is exactly the balance and never more.
+    func fill(percent: Int64) {
+        guard let wallet else { return }
+        switch side {
+        case .buy:
+            unit = .usd
+            amountText = MoneyFormat.plain(USDCents(Self.share(of: wallet.usd.rawValue, percent: percent)))
+        case .sell:
+            unit = .btc
+            amountText = MoneyFormat.plain(Satoshis(Self.share(of: wallet.btc.rawValue, percent: percent)))
+        }
+        errorMessage = nil
+    }
+
+    func submit() async {
         // Lock the execution price at the moment of the tap. Ticks that arrive while the order
         // is being saved do not change it.
         guard let tick = market.snapshot.lastTick else {
-            errorMessage = "Waiting for the live price…"
+            fail("Waiting for the live price…")
             return
         }
 
@@ -82,23 +133,33 @@ final class TradeViewModel {
         do throws(TradeError) {
             amount = try OrderAmount(parsing: normalizedAmountText, unit: unit)
         } catch {
-            errorMessage = error.message
+            fail(error.message)
             return
         }
 
         errorMessage = nil
-        executingSide = side
-        defer { executingSide = nil }
+        isExecuting = true
+        defer { isExecuting = false }
 
         do throws(OrderError) {
             lastTrade = try await portfolio.placeOrder(side: side, amount: amount, at: tick)
             amountText = ""
         } catch {
-            errorMessage = error.message
+            fail(error.message)
         }
     }
 
     // MARK: - Private
+
+    private func fail(_ message: String) {
+        errorMessage = message
+        failureCount += 1
+    }
+
+    /// `value × percent / 100`, rounded down, split so the multiplication cannot overflow.
+    private static func share(of value: Int64, percent: Int64) -> Int64 {
+        value / 100 * percent + value % 100 * percent / 100
+    }
 
     /// The keypad shows the region's decimal separator; the parser expects ".".
     private var normalizedAmountText: String {

@@ -39,6 +39,9 @@ nonisolated enum MoneyFormat {
     /// "+1.25%": `part` as a share of `whole`.
     static func signedPercent(_ part: USDCents, of whole: USDCents) -> String {
         guard whole.rawValue != 0 else { return "–" }
+        // Below 0.005% the value rounds to 0.00%; show that without a sign rather than "-0.00%".
+        let (scaled, overflow) = part.rawValue.magnitude.multipliedReportingOverflow(by: 20_000)
+        if !overflow, scaled < whole.rawValue.magnitude { return "0.00%" }
         let share = Decimal(part.rawValue) / Decimal(whole.rawValue)
         let text = share.formatted(.percent.precision(.fractionLength(2)))
         return part.rawValue >= 0 ? "+" + text : text
