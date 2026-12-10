@@ -16,7 +16,8 @@ final class SettingsViewModel {
     let isStorageUnavailable: Bool
 
     private(set) var isResetting = false
-    private(set) var resetMessage: String?
+    /// Result of the last reset, shown as a toast.
+    var toast: Toast?
 
     /// Hosts shown under "Data source", in the order they are tried.
     let marketHosts: [String] = BinanceConfig.default.endpoints.map(\.restHost)
@@ -33,19 +34,17 @@ final class SettingsViewModel {
         self.isStorageUnavailable = isStorageUnavailable
     }
 
-    /// The result line is only meaningful right after a reset; drop it when the user leaves the screen.
-    func clearResetMessage() {
-        resetMessage = nil
-    }
-
     func resetAccount() async {
         isResetting = true
         defer { isResetting = false }
         do throws(OrderError) {
             try await portfolio.resetAccount()
-            resetMessage = "Account reset to \(MoneyFormat.usd(Wallet.starting.usd)) and 0 BTC."
+            toast = Toast(
+                message: "Account reset · \(MoneyFormat.usd(Wallet.starting.usd)) and 0 BTC",
+                style: .success
+            )
         } catch {
-            resetMessage = error.message
+            toast = Toast(message: error.message, style: .failure)
         }
     }
 }

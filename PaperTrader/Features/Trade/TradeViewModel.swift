@@ -34,17 +34,33 @@ final class TradeViewModel {
     // MARK: - Derived state
 
     var livePrice: Price? { market.snapshot.lastTick?.price }
+
+    /// Price for the header: the latest tick seen, or the last price saved to disk (app started offline).
+    var displayedTick: PriceTick? { market.snapshot.lastTick ?? portfolio.portfolio?.lastKnownPrice }
+
+    /// Only while the stream is connected. Otherwise the header shows the price as "last known".
+    var isPriceLive: Bool { market.snapshot.connection == .live && market.snapshot.lastTick != nil }
     var wallet: Wallet? { portfolio.portfolio?.wallet }
 
     var hasAmount: Bool { !amountText.trimmingCharacters(in: .whitespaces).isEmpty }
 
-    var canSubmit: Bool { waitingReason == nil && hasAmount && !isExecuting }
+    func canSubmit(at now: Date) -> Bool {
+        waitingReason(at: now) == nil && hasAmount && !isExecuting
+    }
 
     /// Something the app is still waiting for before any order is possible, shown on the button.
     /// An empty amount is not listed here: the button just stays disabled until one is typed.
-    var waitingReason: String? {
-        if livePrice == nil { return "Waiting for live price…" }
-        if wallet == nil { return "Loading portfolio…" }
+    ///
+    /// Takes the time from the view's once-a-second timeline, so the button greys out by itself when
+    /// ticks stop (e.g. the socket dropped) without any new state arriving to trigger a redraw.
+    func waitingReason(at now: Date) -> String? {
+        guard let tick = market.snapshot.lastTick,
+              !tick.isStale(at: now, maxAge: TradingService.maxPriceAge) else {
+            return "Waiting for live price…"
+        }
+        if wallet == nil {
+            return portfolio.loadFailed ? "Portfolio unavailable" : "Loading portfolio…"
+        }
         return nil
     }
 
@@ -61,8 +77,10 @@ final class TradeViewModel {
 
     /// Live price minus the open of the first candle on the chart (about one hour ago).
     var hourChange: (difference: USDCents, reference: USDCents)? {
-        guard let price = livePrice,
-              let first = market.snapshot.candles.suffix(CandlestickChart.visibleCount).first else { return nil }
+        // Needs real history: with only a candle or two the "1h" change would be measured from minutes ago.
+        guard let price = livePrice, market.snapshot.historyError == nil,
+              let first = market.snapshot.candles.suffix(CandlestickChart.visibleCount).first,
+              market.snapshot.candles.count > 1 else { return nil }
         let reference = USDCents(first.open.centsPerBitcoin)
         guard let difference = USDCents(price.centsPerBitcoin).subtracting(reference) else { return nil }
         return (difference, reference)
@@ -91,11 +109,27 @@ final class TradeViewModel {
 
     // MARK: - Actions
 
+    /// Switches between entering USD and BTC, converting what is typed at the live price
+    /// (rounded down, so the converted amount is never worth more than the original).
+    /// Without a live price, or if the text is not a valid number, the field is cleared.
     func toggleUnit() {
-        unit = unit == .usd ? .btc : .usd
-        // An amount typed as dollars means something else as bitcoin, so start fresh.
-        amountText = ""
-        errorMessage = nil
+        let newUnit: OrderAmount.Unit = unit == .usd ? .btc : .usd
+        defer {
+            unit = newUnit
+            errorMessage = nil
+        }
+        guard hasAmount else { return }
+        guard let price = livePrice,
+              let amount = try? OrderAmount(parsing: normalizedAmountText, unit: unit) else {
+            amountText = ""
+            return
+        }
+        switch amount {
+        case .usd(let usd):
+            amountText = price.bitcoinAmount(for: usd, rounding: .down).map { MoneyFormat.plain($0) } ?? ""
+        case .btc(let btc):
+            amountText = price.usdValue(of: btc, rounding: .down).map { MoneyFormat.plain($0) } ?? ""
+        }
     }
 
     func dismissConfirmation() {
@@ -106,19 +140,33 @@ final class TradeViewModel {
         errorMessage = nil
     }
 
-    /// Fills a share of what the selected side spends: buying uses USD, selling uses BTC.
-    /// Rounded down, so 100% is exactly the balance and never more.
+    /// Fills `percent` of what the selected side spends (USD when buying, BTC when selling),
+    /// shown in the unit the user chose. E.g. "Sell 75%" in USD mode fills the dollar value of 75% of
+    /// the BTC balance. Rounded down, so it never asks for more than the balance.
+    ///
+    /// Max (100%) switches to the spending currency and fills the exact balance: a converted maximum
+    /// could round one unit above the balance and be rejected.
     func fill(percent: Int64) {
         guard let wallet else { return }
-        switch side {
-        case .buy:
-            unit = .usd
-            amountText = MoneyFormat.plain(USDCents(Self.share(of: wallet.usd.rawValue, percent: percent)))
-        case .sell:
-            unit = .btc
-            amountText = MoneyFormat.plain(Satoshis(Self.share(of: wallet.btc.rawValue, percent: percent)))
-        }
         errorMessage = nil
+        if percent == 100 {
+            unit = side == .buy ? .usd : .btc
+        }
+
+        switch (side, unit) {
+        case (.buy, .usd):
+            amountText = MoneyFormat.plain(USDCents(Self.share(of: wallet.usd.rawValue, percent: percent)))
+        case (.sell, .btc):
+            amountText = MoneyFormat.plain(Satoshis(Self.share(of: wallet.btc.rawValue, percent: percent)))
+        case (.buy, .btc):
+            let dollars = USDCents(Self.share(of: wallet.usd.rawValue, percent: percent))
+            guard let sats = livePrice?.bitcoinAmount(for: dollars, rounding: .down) else { return }
+            amountText = MoneyFormat.plain(sats)
+        case (.sell, .usd):
+            let sats = Satoshis(Self.share(of: wallet.btc.rawValue, percent: percent))
+            guard let dollars = livePrice?.usdValue(of: sats, rounding: .down) else { return }
+            amountText = MoneyFormat.plain(dollars)
+        }
     }
 
     func submit() async {

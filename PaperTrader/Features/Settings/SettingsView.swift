@@ -38,8 +38,7 @@ struct SettingsView: View {
                 } header: {
                     Text("Account")
                 } footer: {
-                    Text(viewModel.resetMessage
-                         ?? "Deletes all trades and sets your balance back to \(MoneyFormat.usd(Wallet.starting.usd)) and 0 BTC.")
+                    Text("Deletes all trades and sets your balance back to \(MoneyFormat.usd(Wallet.starting.usd)) and 0 BTC.")
                 }
 
                 Section {
@@ -63,9 +62,12 @@ struct SettingsView: View {
                 }
             }
             .navigationTitle("Settings")
-            .onDisappear { viewModel.clearResetMessage() }
-            .confirmationDialog("Reset account?", isPresented: $isConfirmingReset, titleVisibility: .visible) {
-                Button("Reset Account", role: .destructive) {
+            .toast(viewModel.toast) { viewModel.toast = nil }
+            // A centred system alert with Cancel / Reset (iOS 26 shows a confirmation dialog as a popover
+            // anchored to the button, which reads less clearly for a destructive action).
+            .alert("Reset account?", isPresented: $isConfirmingReset) {
+                Button("Cancel", role: .cancel) {}
+                Button("Reset", role: .destructive) {
                     Task { await viewModel.resetAccount() }
                 }
             } message: {

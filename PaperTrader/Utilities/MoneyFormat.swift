@@ -25,6 +25,12 @@ nonisolated enum MoneyFormat {
         usd(USDCents(price.centsPerBitcoin))
     }
 
+    /// Whole dollars, e.g. "$48,255": for the chart's price tag, which sits beside whole-dollar axis labels.
+    /// Display only; the exact price is shown in the header.
+    static func usdWholeDollars(_ price: Price) -> String {
+        (Decimal(price.centsPerBitcoin) / 100).formatted(usdStyle.precision(.fractionLength(0)))
+    }
+
     /// "+$12.34" / "-$12.34": for profit and loss.
     static func signedUSD(_ amount: USDCents) -> String {
         amount.rawValue >= 0 ? "+" + usd(amount) : usd(amount)

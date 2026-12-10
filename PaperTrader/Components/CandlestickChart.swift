@@ -16,6 +16,8 @@ struct CandlestickChart: View {
 
     let candles: [Candle]
     var livePrice: Price?
+    /// Color of the live price tag: green/red by the last tick's direction, grey when not live.
+    var livePriceColor: Color = .gray
 
     private var visible: [Candle] { Array(candles.suffix(Self.visibleCount)) }
 
@@ -44,14 +46,31 @@ struct CandlestickChart: View {
             if let livePrice {
                 RuleMark(y: .value("Live price", dollars(livePrice)))
                     .lineStyle(StrokeStyle(lineWidth: 1, dash: [4, 3]))
-                    .foregroundStyle(Color.gray)
-                    .annotation(position: .top, alignment: .leading, spacing: 2) {
-                        Text(MoneyFormat.usd(livePrice))
-                            .font(.caption2.weight(.semibold).monospacedDigit())
-                            .padding(.horizontal, 6)
-                            .padding(.vertical, 2)
-                            .background(Color(.tertiarySystemFill), in: Capsule())
-                    }
+                    .foregroundStyle(livePriceColor.opacity(0.7))
+            }
+        }
+        // Live price tag on the price axis at the right edge, as trading apps do: it never covers
+        // candles and reads against the axis labels. Drawn in an overlay because it sits outside the
+        // plot area, at the y position Swift Charts reports for the price.
+        .chartOverlay { proxy in
+            GeometryReader { geometry in
+                if let livePrice, let plotAnchor = proxy.plotFrame,
+                   let y = proxy.position(forY: dollars(livePrice)) {
+                    let plot = geometry[plotAnchor]
+                    let axisWidth = max(geometry.size.width - plot.maxX, 0)
+                    // Whole dollars, like the axis labels beside it, so it fits the axis column without
+                    // being cut off. The exact price (with cents) is in the header.
+                    Text(MoneyFormat.usdWholeDollars(livePrice))
+                        .font(.caption.weight(.bold).monospacedDigit())
+                        .foregroundStyle(.white)
+                        .fixedSize()
+                        .padding(.horizontal, 5)
+                        .padding(.vertical, 2)
+                        .background(livePriceColor, in: RoundedRectangle(cornerRadius: 4, style: .continuous))
+                        .frame(width: axisWidth, alignment: .leading)
+                        .position(x: plot.maxX + axisWidth / 2, y: plot.minY + y)
+                        .accessibilityHidden(true)
+                }
             }
         }
         .chartYScale(domain: yDomain)

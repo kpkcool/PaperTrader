@@ -6,6 +6,7 @@
 //
 
 import Domain
+import Foundation
 import Testing
 @testable import PaperTrader
 
@@ -35,6 +36,9 @@ struct MoneyFormatTests {
         #expect(MoneyFormat.usd(USDCents(1_000_000)) == "$10,000.00")
         #expect(MoneyFormat.signedUSD(USDCents(1_240)) == "+$12.40")
         #expect(MoneyFormat.signedUSD(USDCents(-7)) == "-$0.07")
+        if let price = Price(centsPerBitcoin: 4_825_513) {
+            #expect(MoneyFormat.usdWholeDollars(price) == "$48,255")
+        }
     }
 
     @Test("A change that rounds to 0.00% has no sign")
@@ -82,11 +86,11 @@ struct TradeViewModelTests {
         let viewModel = await makeViewModel()
         viewModel.amountText = "100"
         // No live price in tests: the feed is not running.
-        #expect(viewModel.waitingReason == "Waiting for live price…")
-        #expect(!viewModel.canSubmit)
+        #expect(viewModel.waitingReason(at: .now) == "Waiting for live price…")
+        #expect(!viewModel.canSubmit(at: .now))
     }
 
-    @Test("Switching between USD and BTC clears the amount")
+    @Test("Switching between USD and BTC without a live price clears the amount (nothing to convert with)")
     func toggleUnitClearsAmount() async {
         let viewModel = await makeViewModel()
         viewModel.amountText = "100"

@@ -17,6 +17,7 @@ enum AppTab: Hashable {
 /// each `.task` is cancelled automatically if this view goes away.
 struct RootView: View {
     let container: AppContainer
+    @Environment(\.scenePhase) private var scenePhase
 
     @State private var selectedTab: AppTab = .trade
     @State private var tradeViewModel: TradeViewModel
@@ -58,7 +59,17 @@ struct RootView: View {
         }
         .task { await container.portfolioStore.load() }
         .task { await container.marketStore.observe() }
-        .task { await container.market.start() }
+        .task { await container.marketStore.tickNotice() }
+        // Live data only while the app is in front: close the socket in the background (saves battery
+        // and data), reconnect and reload the candles missed in the meantime when it comes back.
+        // `.task(id:)` cancels the previous run when the phase changes, so these never pile up.
+        .task(id: scenePhase) {
+            switch scenePhase {
+            case .active: await container.market.start()
+            case .background: await container.market.stop()
+            default: break  // .inactive (e.g. Control Center pulled down): keep streaming
+            }
+        }
     }
 }
 

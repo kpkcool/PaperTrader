@@ -18,12 +18,15 @@ final class PortfolioViewModel {
         self.portfolio = portfolio
     }
 
-    /// The price used to value BTC: the live tick, or the last price saved to disk when offline.
+    /// The price used to value BTC: the newest tick seen this session, or the last price saved to disk
+    /// (e.g. the app started offline).
     var valuationTick: PriceTick? {
         market.snapshot.lastTick ?? portfolio.portfolio?.lastKnownPrice
     }
 
-    var isLivePrice: Bool { market.snapshot.lastTick != nil }
+    /// Only "live" while the stream is connected. After a drop, the last tick is still shown,
+    /// but labelled as the last known price so the value is never presented as live when it isn't.
+    var isLivePrice: Bool { market.snapshot.connection == .live && market.snapshot.lastTick != nil }
 
     var wallet: Wallet? { portfolio.portfolio?.wallet }
 

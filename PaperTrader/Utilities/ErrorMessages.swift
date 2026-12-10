@@ -52,17 +52,12 @@ extension ConnectionStatus {
         case .idle: "Paused"
         case .connecting: "Connecting…"
         case .live: "Live"
-        case .reconnecting(let retryIn):
-            "Reconnecting in \(Self.wholeSeconds(retryIn))s…"
+        // No countdown: with jitter it jumps around and reads as noise. A spinner shows it's working.
+        case .reconnecting:
+            "Reconnecting…"
         case .offline: "Offline"
         case .unavailable(.regionBlocked): "Market data unavailable in your region"
         case .unavailable: "Market data unavailable"
         }
-    }
-
-    /// A delay rounded up to whole seconds, at least 1, for display.
-    private static func wholeSeconds(_ duration: Duration) -> Int64 {
-        let (seconds, attoseconds) = duration.components
-        return max(1, seconds + (attoseconds > 0 ? 1 : 0))
     }
 }

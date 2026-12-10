@@ -40,7 +40,11 @@ final class AppContainer {
             storageError = error
             portfolio = InMemoryPortfolioRepository()
         }
-        return AppContainer(market: BinanceMarketFeed(), portfolio: portfolio, storageError: storageError)
+        return AppContainer(
+            market: BinanceMarketFeed(cache: .standard()),
+            portfolio: portfolio,
+            storageError: storageError
+        )
     }
 
     /// For SwiftUI previews: nothing is written to disk.

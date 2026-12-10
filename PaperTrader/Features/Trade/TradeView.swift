@@ -7,23 +7,38 @@ import Domain
 import SwiftUI
 
 /// Main screen: live price, candlestick chart, and the market order form.
+/// On iPhone everything is one column; on iPad (regular width) the order form sits beside the chart.
 struct TradeView: View {
     @Bindable var viewModel: TradeViewModel
+    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
 
     var body: some View {
         NavigationStack {
             ScrollView {
-                VStack(alignment: .leading, spacing: 16) {
-                    PriceHeader(
-                        price: viewModel.livePrice,
-                        direction: viewModel.market.priceDirection,
-                        hourChange: viewModel.hourChange,
-                        connection: viewModel.market.snapshot.connection
-                    )
-                    chart
-                    OrderForm(viewModel: viewModel)
+                Group {
+                    if horizontalSizeClass == .regular {
+                        HStack(alignment: .top, spacing: 16) {
+                            VStack(spacing: 16) {
+                                banner
+                                header
+                                chart(height: 380)
+                            }
+                            OrderForm(viewModel: viewModel)
+                                .frame(width: 380)
+                        }
+                        .frame(maxWidth: 1100)
+                    } else {
+                        VStack(spacing: 16) {
+                            banner
+                            header
+                            chart(height: 240)
+                            OrderForm(viewModel: viewModel)
+                        }
+                    }
                 }
                 .padding()
+                .frame(maxWidth: .infinity)
+                .animation(.snappy, value: viewModel.market.notice)
             }
             .background(Color(.systemGroupedBackground))
             .navigationTitle("Trade")
@@ -33,34 +48,134 @@ struct TradeView: View {
     }
 
     @ViewBuilder
-    private var chart: some View {
+    private var banner: some View {
+        if let notice = viewModel.market.notice {
+            ConnectionBanner(notice: notice) {
+                Task { await viewModel.market.retry() }
+            }
+            .transition(.move(edge: .top).combined(with: .opacity))
+        }
+    }
+
+    private var header: some View {
+        PriceHeader(
+            tick: viewModel.displayedTick,
+            isLive: viewModel.isPriceLive,
+            direction: viewModel.market.priceDirection,
+            hourChange: viewModel.hourChange,
+            connection: viewModel.market.snapshot.connection
+        )
+    }
+
+    private func chart(height: CGFloat) -> some View {
         let snapshot = viewModel.market.snapshot
-        Group {
-            if !snapshot.candles.isEmpty {
-                CandlestickChart(candles: snapshot.candles, livePrice: viewModel.livePrice)
-            } else if snapshot.historyError != nil {
-                ContentUnavailableView(
-                    "Chart unavailable",
-                    systemImage: "chart.line.downtrend.xyaxis",
-                    description: Text("Price history couldn't be loaded.")
-                )
+        return Group {
+            if hasUsableChart(snapshot) {
+                // Always draw candles we have (fresh, streamed, or restored from the cache), and say how
+                // fresh they are, instead of replacing them with an error.
+                CandlestickChart(candles: snapshot.candles, livePrice: viewModel.livePrice, livePriceColor: liveColor)
+                    .overlay(alignment: .topLeading) {
+                        if !viewModel.isPriceLive {
+                            if let updatedAt = snapshot.lastTick?.receivedAt ?? snapshot.historyUpdatedAt {
+                                ChartStatusBadge(text: "Updated \(updatedAt.formatted(date: .omitted, time: .shortened))",
+                                                 systemImage: "clock")
+                            }
+                        } else if snapshot.historyError != nil {
+                            ChartStatusBadge(text: "Updating chart…", isLoading: true)
+                        }
+                    }
             } else {
-                ProgressView("Loading chart…")
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                // Nothing to draw yet: what we show depends on why.
+                switch snapshot.connection {
+                case .offline:
+                    chartMessage(title: "You're offline", systemImage: "wifi.slash",
+                                 message: "The chart will load when you reconnect.")
+                case .unavailable(.regionBlocked):
+                    chartMessage(title: "Chart unavailable", systemImage: "globe",
+                                 message: "Binance isn't reachable from your region or network.")
+                case .unavailable:
+                    chartMessage(title: "Chart unavailable", systemImage: "chart.line.downtrend.xyaxis",
+                                 message: "Price history couldn't be loaded.")
+                default:
+                    // Connecting, reconnecting or live: the history is on its way.
+                    ProgressView("Loading chart…")
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                }
             }
         }
-        .frame(height: 240)
+        .frame(height: height)
         .card()
+    }
+
+    /// Two streamed candles without their history are not a useful chart; a restored or loaded history is.
+    private func hasUsableChart(_ snapshot: MarketSnapshot) -> Bool {
+        snapshot.candles.count > 1
+            && (snapshot.historyError == nil || snapshot.historyUpdatedAt != nil || snapshot.candles.count > 10)
+    }
+
+    private func chartMessage(title: String, systemImage: String, message: String) -> some View {
+        ContentUnavailableView {
+            Label(title, systemImage: systemImage)
+        } description: {
+            Text(message)
+        } actions: {
+            Button("Retry") { Task { await viewModel.market.retry() } }
+                .buttonStyle(.bordered)
+        }
+    }
+
+    private var liveColor: Color {
+        guard viewModel.isPriceLive else { return .gray }
+        return switch viewModel.market.priceDirection {
+        case .up: .green
+        case .down: .red
+        case .unchanged: .gray
+        }
+    }
+}
+
+/// "⟳ Updating chart…" capsule, the same height as the change pill.
+private struct UpdatingBadge: View {
+    var body: some View {
+        ChartStatusBadge(text: "Updating chart…", isLoading: true)
+    }
+}
+
+/// A small capsule describing the chart's freshness: "🕒 Updated 5:49 PM" or "⟳ Updating chart…".
+private struct ChartStatusBadge: View {
+    let text: String
+    var systemImage: String?
+    var isLoading = false
+
+    var body: some View {
+        HStack(spacing: 6) {
+            if isLoading {
+                ProgressView()
+                    .controlSize(.mini)
+            } else if let systemImage {
+                Image(systemName: systemImage)
+            }
+            Text(text)
+        }
+        .font(.footnote.weight(.semibold))
+        .foregroundStyle(.secondary)
+        .padding(.horizontal, 10)
+        .padding(.vertical, 4)
+        .background(Color(.tertiarySystemFill), in: Capsule())
     }
 }
 
 // MARK: - Price header
 
 private struct PriceHeader: View {
-    let price: Price?
+    let tick: PriceTick?
+    /// False while offline or reconnecting: the price is shown grey, as the last known price.
+    let isLive: Bool
     let direction: PriceDirection
     let hourChange: (difference: USDCents, reference: USDCents)?
     let connection: ConnectionStatus
+
+    private var price: Price? { tick?.price }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
@@ -86,14 +201,17 @@ private struct PriceHeader: View {
             }
 
             HStack(alignment: .firstTextBaseline, spacing: 8) {
-                Text(price.map(MoneyFormat.usd) ?? "—")
-                    .font(.system(size: 40, weight: .bold, design: .rounded).monospacedDigit())
+                // Before the first tick, a placeholder of the same size holds the space (shown as a grey
+                // skeleton), so the chart below does not jump down when the price arrives.
+                Text(price.map(MoneyFormat.usd) ?? "$00,000.00")
+                    .redacted(reason: price == nil ? .placeholder : [])
+                    .font(.system(.largeTitle, design: .rounded, weight: .bold).monospacedDigit())  // scales with Dynamic Type
                     .foregroundStyle(priceColor)
                     .contentTransition(.numericText())
                     .animation(.snappy, value: price)
                     .minimumScaleFactor(0.6)
                     .lineLimit(1)
-                if direction != .unchanged {
+                if isLive, direction != .unchanged {
                     Image(systemName: direction == .up ? "arrowtriangle.up.fill" : "arrowtriangle.down.fill")
                         .font(.caption)
                         .foregroundStyle(priceColor)
@@ -101,8 +219,26 @@ private struct PriceHeader: View {
                 }
             }
 
-            if let hourChange {
+            if isLive, let hourChange {
                 ChangePill(difference: hourChange.difference, reference: hourChange.reference, period: "1h")
+            } else if isLive {
+                // Live price, but the hour of history behind the 1h change is still loading:
+                // say so, rather than showing a skeleton that looks stuck.
+                UpdatingBadge()
+            } else if !isLive, let tick {
+                // Same height as the change pill, so nothing below moves when the state changes.
+                Label("Last known price · \(tick.receivedAt.formatted(date: .omitted, time: .shortened))",
+                      systemImage: "clock")
+                    .font(.footnote.weight(.semibold))
+                    .foregroundStyle(.secondary)
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 4)
+                    .background(Color(.tertiarySystemFill), in: Capsule())
+            } else {
+                // Same reason: keep the pill's height reserved until the change can be computed.
+                ChangePill(difference: .zero, reference: USDCents(1), period: "1h")
+                    .redacted(reason: .placeholder)
+                    .accessibilityHidden(true)
             }
         }
         .card()
@@ -111,7 +247,8 @@ private struct PriceHeader: View {
     }
 
     private var priceColor: Color {
-        switch direction {
+        guard isLive else { return .secondary }
+        return switch direction {
         case .up: .green
         case .down: .red
         case .unchanged: .primary
@@ -120,6 +257,7 @@ private struct PriceHeader: View {
 
     private var accessibilityText: String {
         guard let price else { return "Bitcoin price not available yet. \(connection.label)" }
+        guard isLive else { return "Last known Bitcoin price \(MoneyFormat.usd(price)). \(connection.label)" }
         let trend = switch direction {
         case .up: ", rising"
         case .down: ", falling"
@@ -166,9 +304,17 @@ private struct ConnectionPill: View {
 
     var body: some View {
         HStack(spacing: 5) {
-            Image(systemName: "circle.fill")
-                .font(.system(size: 7))
-                .symbolEffect(.pulse, isActive: connection == .live)
+            switch connection {
+            case .connecting, .reconnecting:
+                // Working on it: a spinner, so the wait never looks stuck.
+                ProgressView()
+                    .controlSize(.mini)
+                    .tint(color)
+            default:
+                Image(systemName: "circle.fill")
+                    .font(.system(size: 7))
+                    .symbolEffect(.pulse, isActive: connection == .live)
+            }
             Text(connection.label)
                 .lineLimit(1)
         }
@@ -212,7 +358,10 @@ private struct OrderForm: View {
             }
             .disabled(viewModel.wallet == nil || viewModel.isExecuting)
 
-            actionButton
+            // Re-evaluated every second so the button greys out by itself once the price is > 5s old.
+            TimelineView(.periodic(from: .now, by: 1)) { context in
+                actionButton(now: context.date)
+            }
 
             if let error = viewModel.errorMessage {
                 Label(error, systemImage: "exclamationmark.triangle.fill")
@@ -287,7 +436,7 @@ private struct OrderForm: View {
 
     // MARK: Action
 
-    private var actionButton: some View {
+    private func actionButton(now: Date) -> some View {
         Button {
             amountFocused = false
             Task { await viewModel.submit() }
@@ -296,7 +445,7 @@ private struct OrderForm: View {
                 if viewModel.isExecuting {
                     ProgressView()
                         .tint(.white)
-                } else if let waiting = viewModel.waitingReason {
+                } else if let waiting = viewModel.waitingReason(at: now) {
                     Text(waiting)
                         .font(.headline)
                 } else {
@@ -310,21 +459,21 @@ private struct OrderForm: View {
                     }
                 }
             }
-            .foregroundStyle(isActive ? Color.white : Color.secondary)
+            .foregroundStyle(isActive(now) ? Color.white : Color.secondary)
             .frame(maxWidth: .infinity, minHeight: 54)
             .background(
-                isActive ? AnyShapeStyle(sideColor.gradient) : AnyShapeStyle(Color(.tertiarySystemFill)),
+                isActive(now) ? AnyShapeStyle(sideColor.gradient) : AnyShapeStyle(Color(.tertiarySystemFill)),
                 in: RoundedRectangle(cornerRadius: 16, style: .continuous)
             )
         }
         .buttonStyle(.plain)
-        .disabled(!viewModel.canSubmit)
+        .disabled(!viewModel.canSubmit(at: now))
         .accessibilityLabel(viewModel.side == .buy ? "Buy bitcoin" : "Sell bitcoin")
-        .accessibilityHint(viewModel.waitingReason ?? (viewModel.hasAmount ? "" : "Enter an amount first"))
+        .accessibilityHint(viewModel.waitingReason(at: now) ?? (viewModel.hasAmount ? "" : "Enter an amount first"))
     }
 
     /// Tappable, or showing progress: use the side's color.
-    private var isActive: Bool { viewModel.canSubmit || viewModel.isExecuting }
+    private func isActive(_ now: Date) -> Bool { viewModel.canSubmit(at: now) || viewModel.isExecuting }
 }
 
 /// Buy / Sell as a two-segment control tinted green or red.
@@ -371,6 +520,8 @@ private struct QuickAmountChip: View {
         Button(action: action) {
             Text(title)
                 .font(.subheadline.weight(.medium))
+                .lineLimit(1)
+                .minimumScaleFactor(0.7)
                 .frame(maxWidth: .infinity, minHeight: 34)
                 .background(Color(.tertiarySystemFill), in: Capsule())
         }

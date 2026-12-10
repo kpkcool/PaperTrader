@@ -23,11 +23,19 @@ struct PortfolioView: View {
         if let wallet = viewModel.wallet {
             ScrollView {
                 VStack(spacing: 16) {
+                    if let notice = viewModel.market.notice {
+                        ConnectionBanner(notice: notice) {
+                            Task { await viewModel.market.retry() }
+                        }
+                    }
                     valueCard
                     allocationCard(wallet)
                     balancesCard(wallet)
                 }
                 .padding()
+                // On iPad, keep the cards a readable width instead of stretching edge to edge.
+                .frame(maxWidth: 700)
+                .frame(maxWidth: .infinity)
             }
         } else if viewModel.portfolio.loadFailed {
             ContentUnavailableView {
@@ -51,7 +59,7 @@ struct PortfolioView: View {
                 .foregroundStyle(.white.opacity(0.8))
 
             Text(viewModel.totalValue.map(MoneyFormat.usd) ?? "—")
-                .font(.system(size: 40, weight: .bold, design: .rounded).monospacedDigit())
+                .font(.system(.largeTitle, design: .rounded, weight: .bold).monospacedDigit())  // scales with Dynamic Type
                 .foregroundStyle(.white)
                 .contentTransition(.numericText())
                 .animation(.snappy, value: viewModel.totalValue)
