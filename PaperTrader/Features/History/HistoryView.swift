@@ -3,18 +3,119 @@
 //  PaperTrader
 //
 
+import Domain
 import SwiftUI
 
-/// Placeholder: filled in when the History screen is built.
+/// The trade ledger, newest first.
 struct HistoryView: View {
+    let viewModel: HistoryViewModel
+    /// Switches to the Trade tab from the empty state.
+    var onStartTrading: () -> Void = {}
+
     var body: some View {
         NavigationStack {
-            ContentUnavailableView("History", systemImage: "list.bullet.rectangle", description: Text("Your past trades"))
+            content
                 .navigationTitle("History")
         }
+    }
+
+    @ViewBuilder
+    private var content: some View {
+        switch viewModel.state {
+        case .loading:
+            ProgressView("Loading trades…")
+        case .failed:
+            ContentUnavailableView {
+                Label("Couldn't load your trades", systemImage: "exclamationmark.triangle")
+            } actions: {
+                Button("Try again") { Task { await viewModel.retry() } }
+                    .buttonStyle(.borderedProminent)
+            }
+        case .empty:
+            ContentUnavailableView {
+                Label("No trades yet", systemImage: "list.bullet.rectangle")
+            } description: {
+                Text("Your buys and sells will appear here.")
+            } actions: {
+                Button("Start trading", action: onStartTrading)
+                    .buttonStyle(.borderedProminent)
+            }
+        case .trades(let trades):
+            List {
+                ForEach(HistoryViewModel.sections(for: trades)) { section in
+                    Section {
+                        ForEach(section.trades) { trade in
+                            TradeRow(trade: trade)
+                        }
+                    } header: {
+                        Text(Self.title(for: section.day))
+                    }
+                }
+            }
+        }
+    }
+
+    /// "Today", "Yesterday", or "Mon, Dec 8".
+    private static func title(for day: Date) -> String {
+        let calendar = Calendar.current
+        if calendar.isDateInToday(day) { return "Today" }
+        if calendar.isDateInYesterday(day) { return "Yesterday" }
+        return day.formatted(.dateTime.weekday(.abbreviated).month(.abbreviated).day())
+    }
+}
+
+private struct TradeRow: View {
+    let trade: Trade
+
+    private var isBuy: Bool { trade.side == .buy }
+
+    var body: some View {
+        HStack(spacing: 12) {
+            Image(systemName: isBuy ? "arrow.down" : "arrow.up")
+                .font(.subheadline.weight(.bold))
+                .foregroundStyle(isBuy ? .green : .red)
+                .frame(width: 36, height: 36)
+                .background((isBuy ? Color.green : Color.red).opacity(0.15), in: Circle())
+                .accessibilityHidden(true)
+
+            VStack(alignment: .leading, spacing: 2) {
+                Text(isBuy ? "Buy" : "Sell")
+                    .font(.headline)
+                // Time only: the day is in the section header.
+                Text(trade.executedAt.formatted(date: .omitted, time: .standard))
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+            }
+
+            Spacer()
+
+            VStack(alignment: .trailing, spacing: 2) {
+                Text((isBuy ? "+" : "−") + MoneyFormat.btc(trade.btcAmount))
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(isBuy ? .green : .red)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.8)
+                Text("\(MoneyFormat.usd(trade.usdAmount)) at \(MoneyFormat.usd(trade.price))")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.8)
+            }
+            .monospacedDigit()
+        }
+        .padding(.vertical, 2)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(
+            "\(isBuy ? "Bought" : "Sold") \(MoneyFormat.btc(trade.btcAmount)) "
+                + "for \(MoneyFormat.usd(trade.usdAmount)) at \(MoneyFormat.usd(trade.price)), "
+                + trade.executedAt.formatted(date: .abbreviated, time: .shortened)
+        )
     }
 }
 
 #Preview {
-    HistoryView()
+    let container = AppContainer.preview()
+    HistoryView(viewModel: HistoryViewModel(portfolio: container.portfolioStore))
+        .task { await container.portfolioStore.load() }
 }

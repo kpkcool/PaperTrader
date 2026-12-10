@@ -21,6 +21,8 @@ struct RootView: View {
     @State private var selectedTab: AppTab = .trade
     @State private var tradeViewModel: TradeViewModel
     @State private var portfolioViewModel: PortfolioViewModel
+    @State private var historyViewModel: HistoryViewModel
+    @State private var settingsViewModel: SettingsViewModel
 
     init(container: AppContainer) {
         self.container = container
@@ -29,6 +31,10 @@ struct RootView: View {
         ))
         _portfolioViewModel = State(initialValue: PortfolioViewModel(
             market: container.marketStore, portfolio: container.portfolioStore
+        ))
+        _historyViewModel = State(initialValue: HistoryViewModel(portfolio: container.portfolioStore))
+        _settingsViewModel = State(initialValue: SettingsViewModel(
+            portfolio: container.portfolioStore, isStorageUnavailable: container.storageError != nil
         ))
     }
 
@@ -42,11 +48,11 @@ struct RootView: View {
                 .tabItem { Label("Portfolio", systemImage: "wallet.pass") }
                 .tag(AppTab.portfolio)
 
-            HistoryView()
+            HistoryView(viewModel: historyViewModel, onStartTrading: { selectedTab = .trade })
                 .tabItem { Label("History", systemImage: "list.bullet.rectangle") }
                 .tag(AppTab.history)
 
-            SettingsView()
+            SettingsView(viewModel: settingsViewModel)
                 .tabItem { Label("Settings", systemImage: "gearshape") }
                 .tag(AppTab.settings)
         }
