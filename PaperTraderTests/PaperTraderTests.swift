@@ -2,18 +2,98 @@
 //  PaperTraderTests.swift
 //  PaperTraderTests
 //
-//  Created by K Praveen Kumar on 09/12/26.
+//  App-target tests: display formatting and Trade screen logic. Core logic is tested in the package.
 //
 
+import Domain
 import Testing
 @testable import PaperTrader
 
-struct PaperTraderTests {
-
-    @Test func example() async throws {
-        // Write your test here and use APIs like `#expect(...)` to check expected conditions.
-        // Swift Testing Documentation
-        // https://developer.apple.com/documentation/testing
+@Suite("MoneyFormat")
+struct MoneyFormatTests {
+    @Test("Plain amounts for the input field: no symbol, no grouping, trailing zeros trimmed")
+    func plain() {
+        #expect(MoneyFormat.plain(USDCents(990_050)) == "9900.5")
+        #expect(MoneyFormat.plain(USDCents(1_000_000)) == "10000")
+        #expect(MoneyFormat.plain(Satoshis(200_000)) == "0.002")
+        #expect(MoneyFormat.plain(Satoshis(1)) == "0.00000001")
+        #expect(MoneyFormat.plain(Satoshis(0)) == "0")
     }
 
+    @Test("Plain amounts parse back to the same value")
+    func plainRoundTrips() throws {
+        for cents: Int64 in [1, 99, 100, 123_456, 1_000_000] {
+            #expect(try OrderAmount(parsing: MoneyFormat.plain(USDCents(cents)), unit: .usd) == .usd(USDCents(cents)))
+        }
+        for sats: Int64 in [1, 2_005, 33_333_333, 100_000_000] {
+            #expect(try OrderAmount(parsing: MoneyFormat.plain(Satoshis(sats)), unit: .btc) == .btc(Satoshis(sats)))
+        }
+    }
+
+    @Test("Always US dollars with a $ sign")
+    func usd() {
+        #expect(MoneyFormat.usd(USDCents(1_000_000)) == "$10,000.00")
+        #expect(MoneyFormat.signedUSD(USDCents(1_240)) == "+$12.40")
+        #expect(MoneyFormat.signedUSD(USDCents(-7)) == "-$0.07")
+    }
+
+    @Test("A change that rounds to 0.00% has no sign")
+    func signedPercent() {
+        #expect(MoneyFormat.signedPercent(USDCents(-7), of: USDCents(1_000_000)) == "0.00%")
+        #expect(MoneyFormat.signedPercent(USDCents(12_500), of: USDCents(1_000_000)) == "+1.25%")
+        #expect(MoneyFormat.signedPercent(USDCents(1), of: .zero) == "–")
+    }
+}
+
+@MainActor
+@Suite("TradeViewModel")
+struct TradeViewModelTests {
+    private func makeViewModel() async -> TradeViewModel {
+        let container = AppContainer.preview()  // in-memory store; the market feed is never started
+        await container.portfolioStore.load()
+        return TradeViewModel(market: container.marketStore, portfolio: container.portfolioStore)
+    }
+
+    @Test("Quick amounts fill a share of USD when buying, rounded down")
+    func quickAmountsWhenBuying() async {
+        let viewModel = await makeViewModel()
+
+        viewModel.fill(percent: 25)
+        #expect(viewModel.unit == .usd)
+        #expect(viewModel.amountText == "2500")
+
+        viewModel.fill(percent: 100)
+        #expect(viewModel.amountText == "10000")
+    }
+
+    @Test("Quick amounts use the BTC balance when selling")
+    func quickAmountsWhenSelling() async {
+        let viewModel = await makeViewModel()
+        viewModel.side = .sell
+
+        viewModel.fill(percent: 100)
+
+        #expect(viewModel.unit == .btc)
+        #expect(viewModel.amountText == "0")  // a new account holds no BTC
+    }
+
+    @Test("Without a live price the button says it is waiting, and stays disabled")
+    func waitingForPrice() async {
+        let viewModel = await makeViewModel()
+        viewModel.amountText = "100"
+        // No live price in tests: the feed is not running.
+        #expect(viewModel.waitingReason == "Waiting for live price…")
+        #expect(!viewModel.canSubmit)
+    }
+
+    @Test("Switching between USD and BTC clears the amount")
+    func toggleUnitClearsAmount() async {
+        let viewModel = await makeViewModel()
+        viewModel.amountText = "100"
+
+        viewModel.toggleUnit()
+
+        #expect(viewModel.unit == .btc)
+        #expect(viewModel.amountText.isEmpty)
+    }
 }

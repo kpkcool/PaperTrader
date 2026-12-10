@@ -15,8 +15,6 @@ import UseCases
 @MainActor
 final class AppContainer {
     let market: any MarketRepository
-    let tradingService: TradingService
-    let priceRecorder: LastPriceRecorder
     /// Shared UI state: one live market subscription and one portfolio for every screen.
     let marketStore: MarketStore
     let portfolioStore: PortfolioStore
@@ -25,14 +23,10 @@ final class AppContainer {
     let storageError: (any Error)?
 
     init(market: any MarketRepository, portfolio: any PortfolioRepository, storageError: (any Error)? = nil) {
-        // Built as locals first: a class cannot read its own properties until all of them are set.
-        let tradingService = TradingService(repository: portfolio)
-        let priceRecorder = LastPriceRecorder(repository: portfolio)
+        // The use cases are owned by the stores that call them; screens only talk to the stores.
         self.market = market
-        self.tradingService = tradingService
-        self.priceRecorder = priceRecorder
-        self.marketStore = MarketStore(market: market, priceRecorder: priceRecorder)
-        self.portfolioStore = PortfolioStore(service: tradingService)
+        self.marketStore = MarketStore(market: market, priceRecorder: LastPriceRecorder(repository: portfolio))
+        self.portfolioStore = PortfolioStore(service: TradingService(repository: portfolio))
         self.storageError = storageError
     }
 
