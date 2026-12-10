@@ -5,7 +5,7 @@ import SwiftData
 /// Creates the SwiftData-backed `PortfolioRepository`.
 public enum PortfolioStorage {
     public enum Location: Sendable {
-        /// The app's default store in Application Support. Survives restarts.
+        /// `Application Support/PaperTrader.store`. Survives restarts.
         case standard
         /// Nothing written to disk. For tests and previews.
         case inMemory
@@ -15,13 +15,14 @@ public enum PortfolioStorage {
 
     public static func makeRepository(location: Location = .standard) throws -> any PortfolioRepository {
         let schema = Schema(versionedSchema: PortfolioSchemaV1.self)
-        let configuration = switch location {
+        let configuration: ModelConfiguration
+        switch location {
         case .standard:
-            ModelConfiguration(schema: schema, cloudKitDatabase: .none)
+            configuration = ModelConfiguration(schema: schema, url: try standardStoreURL(), cloudKitDatabase: .none)
         case .inMemory:
-            ModelConfiguration(schema: schema, isStoredInMemoryOnly: true, cloudKitDatabase: .none)
+            configuration = ModelConfiguration(schema: schema, isStoredInMemoryOnly: true, cloudKitDatabase: .none)
         case .file(let url):
-            ModelConfiguration(schema: schema, url: url, cloudKitDatabase: .none)
+            configuration = ModelConfiguration(schema: schema, url: url, cloudKitDatabase: .none)
         }
         let container = try ModelContainer(
             for: schema,
@@ -29,5 +30,14 @@ public enum PortfolioStorage {
             configurations: configuration
         )
         return SwiftDataPortfolioStore(modelContainer: container)
+    }
+
+    /// Application Support does not exist on a fresh install. If SwiftData has to create the store there,
+    /// Core Data (which SwiftData uses underneath) first fails, logs hundreds of lines of file-system
+    /// diagnostics, then recovers. Creating the folder up front avoids that noise.
+    private static func standardStoreURL() throws -> URL {
+        let directory = URL.applicationSupportDirectory
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        return directory.appending(path: "PaperTrader.store")
     }
 }

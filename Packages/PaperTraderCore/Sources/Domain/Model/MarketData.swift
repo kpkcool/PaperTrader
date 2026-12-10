@@ -1,3 +1,5 @@
+import Foundation
+
 /// Why market data could not be loaded or streamed.
 public enum MarketDataError: Error, Hashable, Sendable {
     /// The device has no internet connection.
@@ -37,16 +39,21 @@ public struct MarketSnapshot: Hashable, Sendable {
     public var connection: ConnectionStatus
     /// Set when the last REST history load failed (chart error state); cleared on the next success.
     public var historyError: MarketDataError?
+    /// When the candle history was last loaded, or saved to the on-device cache it was restored from.
+    /// Lets the UI say how old a chart is while offline.
+    public var historyUpdatedAt: Date?
 
     public init(
         candles: [Candle] = [],
         lastTick: PriceTick? = nil,
         connection: ConnectionStatus = .idle,
-        historyError: MarketDataError? = nil
+        historyError: MarketDataError? = nil,
+        historyUpdatedAt: Date? = nil
     ) {
         self.candles = candles
         self.lastTick = lastTick
         self.connection = connection
         self.historyError = historyError
+        self.historyUpdatedAt = historyUpdatedAt
     }
 }

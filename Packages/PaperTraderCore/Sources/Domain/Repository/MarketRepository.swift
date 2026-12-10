@@ -11,4 +11,8 @@ public protocol MarketRepository: Sendable {
 
     /// Closes the socket and stops reconnecting. Call when the app goes to the background.
     func stop() async
+
+    /// Reconnects now instead of waiting for the next backoff attempt, and reloads candle history.
+    /// For the Retry buttons. Does nothing while stopped.
+    func retry() async
 }
