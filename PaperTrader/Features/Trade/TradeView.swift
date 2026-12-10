@@ -127,8 +127,8 @@ struct TradeView: View {
     private var liveColor: Color {
         guard viewModel.isPriceLive else { return .gray }
         return switch viewModel.market.priceDirection {
-        case .up: .green
-        case .down: .red
+        case .up: .tradeGreen
+        case .down: .tradeRed
         case .unchanged: .gray
         }
     }
@@ -249,8 +249,8 @@ private struct PriceHeader: View {
     private var priceColor: Color {
         guard isLive else { return .secondary }
         return switch direction {
-        case .up: .green
-        case .down: .red
+        case .up: .tradeGreen
+        case .down: .tradeRed
         case .unchanged: .primary
         }
     }
@@ -292,10 +292,10 @@ private struct ChangePill: View {
             }
         }
         .font(.footnote.weight(.semibold).monospacedDigit())
-        .foregroundStyle(isUp ? .green : .red)
+        .foregroundStyle(isUp ? .tradeGreen : .tradeRed)
         .padding(.horizontal, 10)
         .padding(.vertical, 4)
-        .background((isUp ? Color.green : Color.red).opacity(0.12), in: Capsule())
+        .background((isUp ? Color.tradeGreen : Color.tradeRed).opacity(0.12), in: Capsule())
     }
 }
 
@@ -340,7 +340,7 @@ private struct OrderForm: View {
     @Bindable var viewModel: TradeViewModel
     @FocusState private var amountFocused: Bool
 
-    private var sideColor: Color { viewModel.side == .buy ? .green : .red }
+    private var sideColor: Color { viewModel.side == .buy ? .tradeGreen : .tradeRed }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
@@ -483,8 +483,8 @@ private struct SidePicker: View {
 
     var body: some View {
         HStack(spacing: 4) {
-            segment(.buy, title: "Buy", color: .green)
-            segment(.sell, title: "Sell", color: .red)
+            segment(.buy, title: "Buy", color: .tradeGreen)
+            segment(.sell, title: "Sell", color: .tradeRed)
         }
         .padding(4)
         .background(Color(.tertiarySystemFill), in: Capsule())
@@ -536,7 +536,7 @@ private struct TradeConfirmation: View {
     let onDismiss: () -> Void
 
     private var isBuy: Bool { trade.side == .buy }
-    private var sideColor: Color { isBuy ? .green : .red }
+    private var sideColor: Color { isBuy ? .tradeGreen : .tradeRed }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
@@ -597,7 +597,13 @@ private struct TradeConfirmation: View {
     }
 }
 
-#Preview {
+#Preview("Light") {
     let container = AppContainer.preview()
     TradeView(viewModel: TradeViewModel(market: container.marketStore, portfolio: container.portfolioStore))
+}
+
+#Preview("Dark") {
+    let container = AppContainer.preview()
+    TradeView(viewModel: TradeViewModel(market: container.marketStore, portfolio: container.portfolioStore))
+        .preferredColorScheme(.dark)
 }

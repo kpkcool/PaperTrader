@@ -73,6 +73,12 @@ struct RootView: View {
     }
 }
 
-#Preview {
+#Preview("Light") {
     RootView(container: .preview())
+}
+
+#Preview("Dark, large text") {
+    RootView(container: .preview())
+        .preferredColorScheme(.dark)
+        .dynamicTypeSize(.xxxLarge)
 }

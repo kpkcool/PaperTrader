@@ -9,6 +9,7 @@ import SwiftUI
 struct SettingsView: View {
     let viewModel: SettingsViewModel
     @State private var isConfirmingReset = false
+    @AppStorage(AppAppearance.storageKey) private var appearance: AppAppearance = AppAppearance.defaultValue
 
     var body: some View {
         NavigationStack {
@@ -19,6 +20,16 @@ struct SettingsView: View {
                               systemImage: "exclamationmark.triangle.fill")
                             .foregroundStyle(.orange)
                     }
+                }
+
+                Section("Appearance") {
+                    Picker("Appearance", selection: $appearance) {
+                        ForEach(AppAppearance.allCases) { option in
+                            Text(option.title).tag(option)
+                        }
+                    }
+                    .pickerStyle(.segmented)
+                    .labelsHidden()
                 }
 
                 Section {

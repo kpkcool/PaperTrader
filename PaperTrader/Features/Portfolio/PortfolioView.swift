@@ -201,8 +201,15 @@ private struct BalanceRow: View {
     }
 }
 
-#Preview {
+#Preview("Light") {
     let container = AppContainer.preview()
     PortfolioView(viewModel: PortfolioViewModel(market: container.marketStore, portfolio: container.portfolioStore))
         .task { await container.portfolioStore.load() }
+}
+
+#Preview("Dark") {
+    let container = AppContainer.preview()
+    PortfolioView(viewModel: PortfolioViewModel(market: container.marketStore, portfolio: container.portfolioStore))
+        .task { await container.portfolioStore.load() }
+        .preferredColorScheme(.dark)
 }

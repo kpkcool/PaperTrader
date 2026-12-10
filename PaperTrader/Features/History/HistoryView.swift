@@ -73,9 +73,9 @@ private struct TradeRow: View {
         HStack(spacing: 12) {
             Image(systemName: isBuy ? "arrow.down" : "arrow.up")
                 .font(.subheadline.weight(.bold))
-                .foregroundStyle(isBuy ? .green : .red)
+                .foregroundStyle(isBuy ? .tradeGreen : .tradeRed)
                 .frame(width: 36, height: 36)
-                .background((isBuy ? Color.green : Color.red).opacity(0.15), in: Circle())
+                .background((isBuy ? Color.tradeGreen : Color.tradeRed).opacity(0.15), in: Circle())
                 .accessibilityHidden(true)
 
             VStack(alignment: .leading, spacing: 2) {
@@ -93,7 +93,7 @@ private struct TradeRow: View {
             VStack(alignment: .trailing, spacing: 2) {
                 Text((isBuy ? "+" : "−") + MoneyFormat.btc(trade.btcAmount))
                     .font(.subheadline.weight(.semibold))
-                    .foregroundStyle(isBuy ? .green : .red)
+                    .foregroundStyle(isBuy ? .tradeGreen : .tradeRed)
                     .lineLimit(1)
                     .minimumScaleFactor(0.8)
                 Text("\(MoneyFormat.usd(trade.usdAmount)) at \(MoneyFormat.usd(trade.price))")

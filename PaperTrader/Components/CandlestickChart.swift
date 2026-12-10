@@ -24,7 +24,7 @@ struct CandlestickChart: View {
     var body: some View {
         Chart {
             ForEach(visible) { candle in
-                let color = candle.close >= candle.open ? Color.green : Color.red
+                let color = candle.close >= candle.open ? Color.tradeGreen : Color.tradeRed
 
                 RuleMark(
                     x: .value("Time", candle.openTime, unit: .minute),

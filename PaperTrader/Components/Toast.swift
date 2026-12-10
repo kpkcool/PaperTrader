@@ -26,13 +26,10 @@ private struct ToastModifier: View {
         if let toast {
             Label(toast.message, systemImage: toast.style == .success ? "checkmark.circle.fill" : "exclamationmark.triangle.fill")
                 .font(.subheadline.weight(.semibold))
-                .foregroundStyle(.white)
+                .foregroundStyle(foreground(for: toast.style))
                 .padding(.horizontal, 16)
                 .padding(.vertical, 12)
-                .background(
-                    (toast.style == .success ? Color.black : Color.red).opacity(0.85),
-                    in: Capsule()
-                )
+                .background(background(for: toast.style), in: Capsule())
                 .shadow(color: .black.opacity(0.15), radius: 10, y: 4)
                 .padding(.horizontal)
                 .padding(.bottom, 12)
@@ -49,6 +46,16 @@ private struct ToastModifier: View {
                     AccessibilityNotification.Announcement(toast.message).post()
                 }
         }
+    }
+
+    // Success uses the inverted label color (dark pill in light mode, light pill in dark mode),
+    // like the system's own toasts, so it always stands out from the background.
+    private func foreground(for style: Toast.Style) -> Color {
+        style == .success ? Color(.systemBackground) : .white
+    }
+
+    private func background(for style: Toast.Style) -> Color {
+        style == .success ? Color(.label).opacity(0.9) : Color.red.opacity(0.9)
     }
 }
 
