@@ -41,7 +41,7 @@ struct TradeView: View {
                 .animation(.snappy, value: viewModel.market.notice)
             }
             .background(Color(.systemGroupedBackground))
-            .navigationTitle("Trade")
+            .navigationTitle(L10n.Tab.trade)
             .navigationBarTitleDisplayMode(.inline)
             .scrollDismissesKeyboard(.interactively)
         }
@@ -77,28 +77,28 @@ struct TradeView: View {
                     .overlay(alignment: .topLeading) {
                         if !viewModel.isPriceLive {
                             if let updatedAt = snapshot.lastTick?.receivedAt ?? snapshot.historyUpdatedAt {
-                                ChartStatusBadge(text: "Updated \(updatedAt.formatted(date: .omitted, time: .shortened))",
+                                ChartStatusBadge(text: L10n.Trade.chartUpdated(updatedAt.formatted(date: .omitted, time: .shortened)),
                                                  systemImage: "clock")
                             }
                         } else if snapshot.historyError != nil {
-                            ChartStatusBadge(text: "Updating chart…", isLoading: true)
+                            ChartStatusBadge(text: L10n.Trade.chartUpdating, isLoading: true)
                         }
                     }
             } else {
                 // Nothing to draw yet: what we show depends on why.
                 switch snapshot.connection {
                 case .offline:
-                    chartMessage(title: "You're offline", systemImage: "wifi.slash",
-                                 message: "The chart will load when you reconnect.")
+                    chartMessage(title: L10n.Trade.chartOfflineTitle, systemImage: "wifi.slash",
+                                 message: L10n.Trade.chartOfflineMessage)
                 case .unavailable(.regionBlocked):
-                    chartMessage(title: "Chart unavailable", systemImage: "globe",
-                                 message: "Binance isn't reachable from your region or network.")
+                    chartMessage(title: L10n.Trade.chartUnavailableTitle, systemImage: "globe",
+                                 message: L10n.Trade.chartRegionBlockedMessage)
                 case .unavailable:
-                    chartMessage(title: "Chart unavailable", systemImage: "chart.line.downtrend.xyaxis",
-                                 message: "Price history couldn't be loaded.")
+                    chartMessage(title: L10n.Trade.chartUnavailableTitle, systemImage: "chart.line.downtrend.xyaxis",
+                                 message: L10n.Trade.chartLoadFailedMessage)
                 default:
                     // Connecting, reconnecting or live: the history is on its way.
-                    ProgressView("Loading chart…")
+                    ProgressView(L10n.Trade.chartLoading)
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
                 }
             }
@@ -119,7 +119,7 @@ struct TradeView: View {
         } description: {
             Text(message)
         } actions: {
-            Button("Retry") { Task { await viewModel.market.retry() } }
+            Button(L10n.Common.retry) { Task { await viewModel.market.retry() } }
                 .buttonStyle(.bordered)
         }
     }
@@ -137,7 +137,7 @@ struct TradeView: View {
 /// "⟳ Updating chart…" capsule, the same height as the change pill.
 private struct UpdatingBadge: View {
     var body: some View {
-        ChartStatusBadge(text: "Updating chart…", isLoading: true)
+        ChartStatusBadge(text: L10n.Trade.chartUpdating, isLoading: true)
     }
 }
 
@@ -190,9 +190,9 @@ private struct PriceHeader: View {
                     )
                     .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 0) {
-                    Text("Bitcoin")
+                    Text(L10n.Common.bitcoin)
                         .font(.headline)
-                    Text("BTC / USD")
+                    Text(L10n.Trade.pair)
                         .font(.caption)
                         .foregroundStyle(.secondary)
                 }
@@ -220,14 +220,14 @@ private struct PriceHeader: View {
             }
 
             if isLive, let hourChange {
-                ChangePill(difference: hourChange.difference, reference: hourChange.reference, period: "1h")
+                ChangePill(difference: hourChange.difference, reference: hourChange.reference, period: L10n.Trade.oneHour)
             } else if isLive {
                 // Live price, but the hour of history behind the 1h change is still loading:
                 // say so, rather than showing a skeleton that looks stuck.
                 UpdatingBadge()
             } else if !isLive, let tick {
                 // Same height as the change pill, so nothing below moves when the state changes.
-                Label("Last known price · \(tick.receivedAt.formatted(date: .omitted, time: .shortened))",
+                Label(L10n.Trade.lastKnownPrice(tick.receivedAt.formatted(date: .omitted, time: .shortened)),
                       systemImage: "clock")
                     .font(.footnote.weight(.semibold))
                     .foregroundStyle(.secondary)
@@ -236,7 +236,7 @@ private struct PriceHeader: View {
                     .background(Color(.tertiarySystemFill), in: Capsule())
             } else {
                 // Same reason: keep the pill's height reserved until the change can be computed.
-                ChangePill(difference: .zero, reference: USDCents(1), period: "1h")
+                ChangePill(difference: .zero, reference: USDCents(1), period: L10n.Trade.oneHour)
                     .redacted(reason: .placeholder)
                     .accessibilityHidden(true)
             }
@@ -255,19 +255,23 @@ private struct PriceHeader: View {
         }
     }
 
+    /// Built from whole localized sentences (never ", rising" fragments), so translations keep their own grammar.
     private var accessibilityText: String {
-        guard let price else { return "Bitcoin price not available yet. \(connection.label)" }
-        guard isLive else { return "Last known Bitcoin price \(MoneyFormat.usd(price)). \(connection.label)" }
-        let trend = switch direction {
-        case .up: ", rising"
-        case .down: ", falling"
-        case .unchanged: ""
+        guard let price else { return L10n.Trade.priceNotAvailableAccessibility(connection.label) }
+        let priceText = MoneyFormat.usd(price)
+        guard isLive else { return L10n.Trade.lastKnownPriceAccessibility(priceText, connection.label) }
+        let current = switch direction {
+        case .up: L10n.Trade.priceRisingAccessibility(priceText)
+        case .down: L10n.Trade.priceFallingAccessibility(priceText)
+        case .unchanged: L10n.Trade.priceAccessibility(priceText)
         }
-        var text = "Bitcoin price \(MoneyFormat.usd(price))\(trend)."
+        var sentences = [current]
         if let hourChange {
-            text += " \(MoneyFormat.signedPercent(hourChange.difference, of: hourChange.reference)) in the last hour."
+            let change = MoneyFormat.signedPercent(hourChange.difference, of: hourChange.reference)
+            sentences.append(L10n.Trade.hourChangeAccessibility(change))
         }
-        return text + " \(connection.label)"
+        sentences.append(connection.label)
+        return sentences.joined(separator: " ")
     }
 }
 
@@ -283,10 +287,10 @@ private struct ChangePill: View {
         HStack(spacing: 4) {
             Image(systemName: isUp ? "arrow.up.right" : "arrow.down.right")
             Text(MoneyFormat.signedUSD(difference))
-            Text("·")
+            Text(verbatim: "·")
             Text(MoneyFormat.signedPercent(difference, of: reference))
             if let period {
-                Text("·")
+                Text(verbatim: "·")
                 Text(period)
                     .foregroundStyle(.secondary)
             }
@@ -350,11 +354,13 @@ private struct OrderForm: View {
             amountField
 
             // Quick amounts: a share of what this side spends (USD to buy, BTC to sell).
+            // The percentage is a number, so it is formatted with a FormatStyle (which places the % sign
+            // the way each language does, e.g. "25 %" in French), not looked up as a string.
             HStack(spacing: 8) {
                 ForEach([25, 50, 75], id: \.self) { percent in
-                    QuickAmountChip(title: "\(percent)%") { viewModel.fill(percent: Int64(percent)) }
+                    QuickAmountChip(title: (Double(percent) / 100).formatted(.percent)) { viewModel.fill(percent: Int64(percent)) }
                 }
-                QuickAmountChip(title: "Max") { viewModel.fill(percent: 100) }
+                QuickAmountChip(title: L10n.Trade.max) { viewModel.fill(percent: 100) }
             }
             .disabled(viewModel.wallet == nil || viewModel.isExecuting)
 
@@ -385,16 +391,16 @@ private struct OrderForm: View {
 
     private var amountField: some View {
         VStack(alignment: .leading, spacing: 6) {
-            Text("Amount")
+            Text(L10n.Trade.amount)
                 .font(.subheadline.weight(.medium))
                 .foregroundStyle(.secondary)
 
             HStack(spacing: 8) {
-                TextField("0.00", text: $viewModel.amountText)
+                TextField(L10n.Trade.amountPlaceholder, text: $viewModel.amountText)
                     .keyboardType(.decimalPad)
                     .focused($amountFocused)
                     .font(.title2.weight(.semibold).monospacedDigit())
-                    .accessibilityLabel(viewModel.unit == .usd ? "Amount in US dollars" : "Amount in bitcoin")
+                    .accessibilityLabel(amountAccessibilityLabel)
 
                 Button { viewModel.toggleUnit() } label: {
                     HStack(spacing: 3) {
@@ -408,8 +414,8 @@ private struct OrderForm: View {
                     .background(Color(.secondarySystemGroupedBackground), in: Capsule())
                 }
                 .buttonStyle(.plain)
-                .accessibilityLabel("Amount in \(viewModel.unit == .usd ? "US dollars" : "bitcoin")")
-                .accessibilityHint("Switches between entering US dollars and bitcoin")
+                .accessibilityLabel(amountAccessibilityLabel)
+                .accessibilityHint(L10n.Trade.switchUnitHint)
             }
             .padding(.leading, 14)
             .padding(.trailing, 8)
@@ -434,6 +440,10 @@ private struct OrderForm: View {
         }
     }
 
+    private var amountAccessibilityLabel: String {
+        viewModel.unit == .usd ? L10n.Trade.amountInUSDAccessibility : L10n.Trade.amountInBitcoinAccessibility
+    }
+
     // MARK: Action
 
     private func actionButton(now: Date) -> some View {
@@ -449,11 +459,11 @@ private struct OrderForm: View {
                     Text(waiting)
                         .font(.headline)
                 } else {
-                    Text(viewModel.side == .buy ? "Buy Bitcoin" : "Sell Bitcoin")
+                    Text(viewModel.side == .buy ? L10n.Trade.buyBitcoin : L10n.Trade.sellBitcoin)
                         .font(.headline)
                     if let price = viewModel.livePrice {
                         // The order executes at the price at the moment of the tap.
-                        Text("at \(MoneyFormat.usd(price))")
+                        Text(L10n.Trade.atPrice(MoneyFormat.usd(price)))
                             .font(.caption.monospacedDigit())
                             .opacity(0.85)
                     }
@@ -468,8 +478,8 @@ private struct OrderForm: View {
         }
         .buttonStyle(.plain)
         .disabled(!viewModel.canSubmit(at: now))
-        .accessibilityLabel(viewModel.side == .buy ? "Buy bitcoin" : "Sell bitcoin")
-        .accessibilityHint(viewModel.waitingReason(at: now) ?? (viewModel.hasAmount ? "" : "Enter an amount first"))
+        .accessibilityLabel(viewModel.side == .buy ? L10n.Trade.buyBitcoin : L10n.Trade.sellBitcoin)
+        .accessibilityHint(viewModel.waitingReason(at: now) ?? (viewModel.hasAmount ? "" : L10n.Trade.enterAmountHint))
     }
 
     /// Tappable, or showing progress: use the side's color.
@@ -483,8 +493,8 @@ private struct SidePicker: View {
 
     var body: some View {
         HStack(spacing: 4) {
-            segment(.buy, title: "Buy", color: .tradeGreen)
-            segment(.sell, title: "Sell", color: .tradeRed)
+            segment(.buy, title: L10n.Common.buy, color: .tradeGreen)
+            segment(.sell, title: L10n.Common.sell, color: .tradeRed)
         }
         .padding(4)
         .background(Color(.tertiarySystemFill), in: Capsule())
@@ -544,7 +554,7 @@ private struct TradeConfirmation: View {
             HStack(spacing: 6) {
                 Image(systemName: "checkmark.seal.fill")
                     .foregroundStyle(.blue)
-                Text("Order filled")
+                Text(L10n.Trade.orderFilled)
                     .font(.subheadline.weight(.semibold))
                 Spacer()
                 Text(trade.executedAt.formatted(date: .omitted, time: .shortened))
@@ -558,7 +568,7 @@ private struct TradeConfirmation: View {
                         .background(Color(.tertiarySystemFill), in: Circle())
                 }
                 .buttonStyle(.plain)
-                .accessibilityLabel("Dismiss")
+                .accessibilityLabel(L10n.Trade.dismiss)
             }
 
             // What happened, in large type.
@@ -569,7 +579,7 @@ private struct TradeConfirmation: View {
                     .frame(width: 40, height: 40)
                     .background(sideColor.opacity(0.15), in: Circle())
                 VStack(alignment: .leading, spacing: 0) {
-                    Text(isBuy ? "Bought" : "Sold")
+                    Text(isBuy ? L10n.Trade.bought : L10n.Trade.sold)
                         .font(.caption)
                         .foregroundStyle(.secondary)
                     Text(MoneyFormat.btc(trade.btcAmount))
@@ -583,8 +593,8 @@ private struct TradeConfirmation: View {
 
             // The numbers, one per row.
             VStack(spacing: 6) {
-                LabeledContent("Price", value: MoneyFormat.usd(trade.price))
-                LabeledContent(isBuy ? "Total paid" : "Total received", value: MoneyFormat.usd(trade.usdAmount))
+                LabeledContent(L10n.Trade.price, value: MoneyFormat.usd(trade.price))
+                LabeledContent(isBuy ? L10n.Trade.totalPaid : L10n.Trade.totalReceived, value: MoneyFormat.usd(trade.usdAmount))
             }
             .font(.subheadline)
         }

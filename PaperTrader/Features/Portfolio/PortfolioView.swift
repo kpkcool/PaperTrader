@@ -14,7 +14,7 @@ struct PortfolioView: View {
         NavigationStack {
             content
                 .background(Color(.systemGroupedBackground))
-                .navigationTitle("Portfolio")
+                .navigationTitle(L10n.Tab.portfolio)
         }
     }
 
@@ -39,13 +39,13 @@ struct PortfolioView: View {
             }
         } else if viewModel.portfolio.loadFailed {
             ContentUnavailableView {
-                Label("Couldn't load your portfolio", systemImage: "exclamationmark.triangle")
+                Label(L10n.Portfolio.loadFailed, systemImage: "exclamationmark.triangle")
             } actions: {
-                Button("Try again") { Task { await viewModel.portfolio.load() } }
+                Button(L10n.Common.tryAgain) { Task { await viewModel.portfolio.load() } }
                     .buttonStyle(.borderedProminent)
             }
         } else {
-            ProgressView("Loading portfolio…")
+            ProgressView(L10n.Portfolio.loading)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
     }
@@ -54,7 +54,7 @@ struct PortfolioView: View {
 
     private var valueCard: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Text("Total value")
+            Text(L10n.Portfolio.totalValue)
                 .font(.subheadline.weight(.medium))
                 .foregroundStyle(.white.opacity(0.8))
 
@@ -69,8 +69,8 @@ struct PortfolioView: View {
             if let pnl = viewModel.profitAndLoss {
                 HStack(spacing: 4) {
                     Image(systemName: pnl.rawValue >= 0 ? "arrow.up.right" : "arrow.down.right")
-                    Text("\(MoneyFormat.signedUSD(pnl)) · \(MoneyFormat.signedPercent(pnl, of: Wallet.starting.usd))")
-                    Text("since start")
+                    Text(L10n.Portfolio.profitAndLoss(MoneyFormat.signedUSD(pnl), MoneyFormat.signedPercent(pnl, of: Wallet.starting.usd)))
+                    Text(L10n.Portfolio.sinceStart)
                         .opacity(0.8)
                 }
                 .font(.footnote.weight(.semibold).monospacedDigit())
@@ -97,12 +97,12 @@ struct PortfolioView: View {
     private var valuationNote: some View {
         if let tick = viewModel.valuationTick {
             if viewModel.isLivePrice {
-                Text("At the live price \(MoneyFormat.usd(tick.price))")
+                Text(L10n.Portfolio.atLivePrice(MoneyFormat.usd(tick.price)))
             } else {
-                Text("Offline · last known price \(MoneyFormat.usd(tick.price)), \(tick.receivedAt.formatted(date: .abbreviated, time: .shortened))")
+                Text(L10n.Portfolio.offlineLastKnownPrice(MoneyFormat.usd(tick.price), tick.receivedAt.formatted(date: .abbreviated, time: .shortened)))
             }
         } else {
-            Text("Waiting for the live price to value your bitcoin")
+            Text(L10n.Portfolio.waitingForPrice)
         }
     }
 
@@ -112,7 +112,7 @@ struct PortfolioView: View {
     private func allocationCard(_ wallet: Wallet) -> some View {
         if let share = viewModel.bitcoinShare {
             VStack(alignment: .leading, spacing: 10) {
-                Text("Allocation")
+                Text(L10n.Portfolio.allocation)
                     .font(.headline)
 
                 GeometryReader { proxy in
@@ -126,9 +126,9 @@ struct PortfolioView: View {
                 .accessibilityHidden(true)
 
                 HStack {
-                    legend("US dollars", share: 1 - share, color: .green)
+                    legend(L10n.Common.usDollars, share: 1 - share, color: .green)
                     Spacer()
-                    legend("Bitcoin", share: share, color: .orange)
+                    legend(L10n.Common.bitcoin, share: share, color: .orange)
                 }
             }
             .card()
@@ -153,13 +153,13 @@ struct PortfolioView: View {
         VStack(spacing: 14) {
             BalanceRow(
                 symbol: "dollarsign", gradient: [.green, .mint],
-                title: "US dollars", amount: MoneyFormat.usd(wallet.usd), detail: nil
+                title: L10n.Common.usDollars, amount: MoneyFormat.usd(wallet.usd), detail: nil
             )
             Divider()
             BalanceRow(
                 symbol: "bitcoinsign", gradient: [.orange, .yellow],
-                title: "Bitcoin", amount: MoneyFormat.btc(wallet.btc),
-                detail: viewModel.bitcoinValue.map { "≈ " + MoneyFormat.usd($0) }
+                title: L10n.Common.bitcoin, amount: MoneyFormat.btc(wallet.btc),
+                detail: viewModel.bitcoinValue.map { L10n.Common.approximately(MoneyFormat.usd($0)) }
             )
         }
         .card()

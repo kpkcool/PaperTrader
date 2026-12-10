@@ -7,23 +7,24 @@ import Domain
 import UseCases
 
 /// User-facing text for Core errors. Kept in the app so Core stays free of UI copy.
+/// The text itself is in Localizable.xcstrings, reached through `L10n`.
 extension TradeError {
     var message: String {
         switch self {
         case .invalidAmount:
-            "Enter a valid number."
+            L10n.Error.invalidNumber
         case .amountMustBePositive:
-            "Enter an amount greater than zero."
+            L10n.Error.amountNotPositive
         case .tooManyDecimalPlaces(let max):
-            max == 2 ? "USD amounts can have at most 2 decimal places." : "BTC amounts can have at most \(max) decimal places."
+            max == 2 ? L10n.Error.usdDecimalPlaces : L10n.Error.btcDecimalPlaces(max)
         case .belowMinimumOrder(let minimum):
-            "The minimum order is \(MoneyFormat.usd(minimum))."
+            L10n.Error.minimumOrder(MoneyFormat.usd(minimum))
         case .insufficientUSD(let available, _):
-            "Not enough USD. You have \(MoneyFormat.usd(available))."
+            L10n.Error.notEnoughUSD(MoneyFormat.usd(available))
         case .insufficientBTC(let available, _):
-            "Not enough BTC. You have \(MoneyFormat.btc(available))."
+            L10n.Error.notEnoughBTC(MoneyFormat.btc(available))
         case .amountTooLarge:
-            "That amount is too large."
+            L10n.Error.amountTooLarge
         }
     }
 }
@@ -34,13 +35,13 @@ extension OrderError {
         case .rejected(let error):
             error.message
         case .stalePrice:
-            "The live price is out of date. Wait for a fresh price and try again."
+            L10n.Error.stalePrice
         case .orderInProgress:
-            "Another order is still being processed."
+            L10n.Error.orderInProgress
         case .portfolioNotLoaded:
-            "Your portfolio is still loading."
+            L10n.Error.portfolioLoading
         case .saveFailed:
-            "The trade couldn't be saved, so it was not executed. Please try again."
+            L10n.Error.saveFailed
         }
     }
 }
@@ -49,15 +50,15 @@ extension ConnectionStatus {
     /// Short status line shown under the live price.
     var label: String {
         switch self {
-        case .idle: "Paused"
-        case .connecting: "Connecting…"
-        case .live: "Live"
+        case .idle: L10n.Connection.paused
+        case .connecting: L10n.Connection.connecting
+        case .live: L10n.Connection.live
         // No countdown: with jitter it jumps around and reads as noise. A spinner shows it's working.
         case .reconnecting:
-            "Reconnecting…"
-        case .offline: "Offline"
-        case .unavailable(.regionBlocked): "Market data unavailable in your region"
-        case .unavailable: "Market data unavailable"
+            L10n.Connection.reconnecting
+        case .offline: L10n.Connection.offline
+        case .unavailable(.regionBlocked): L10n.Connection.unavailableInRegion
+        case .unavailable: L10n.Connection.unavailable
         }
     }
 }

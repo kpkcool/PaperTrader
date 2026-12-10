@@ -40,7 +40,7 @@ final class SettingsViewModel {
         do throws(OrderError) {
             try await portfolio.resetAccount()
             toast = Toast(
-                message: "Account reset · \(MoneyFormat.usd(Wallet.starting.usd)) and 0 BTC",
+                message: L10n.Settings.resetDone(MoneyFormat.usd(Wallet.starting.usd)),
                 style: .success
             )
         } catch {

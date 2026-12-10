@@ -56,10 +56,10 @@ final class TradeViewModel {
     func waitingReason(at now: Date) -> String? {
         guard let tick = market.snapshot.lastTick,
               !tick.isStale(at: now, maxAge: TradingService.maxPriceAge) else {
-            return "Waiting for live price…"
+            return L10n.Trade.waitingForLivePrice
         }
         if wallet == nil {
-            return portfolio.loadFailed ? "Portfolio unavailable" : "Loading portfolio…"
+            return portfolio.loadFailed ? L10n.Trade.portfolioUnavailable : L10n.Trade.loadingPortfolio
         }
         return nil
     }
@@ -92,9 +92,9 @@ final class TradeViewModel {
               amount.isPositive else { return nil }
         switch amount {
         case .usd(let usd):
-            return price.bitcoinAmount(for: usd, rounding: .down).map { "≈ " + MoneyFormat.btc($0) }
+            return price.bitcoinAmount(for: usd, rounding: .down).map { L10n.Common.approximately(MoneyFormat.btc($0)) }
         case .btc(let btc):
-            return price.usdValue(of: btc, rounding: .down).map { "≈ " + MoneyFormat.usd($0) }
+            return price.usdValue(of: btc, rounding: .down).map { L10n.Common.approximately(MoneyFormat.usd($0)) }
         }
     }
 
@@ -102,8 +102,8 @@ final class TradeViewModel {
     var availableText: String? {
         guard let wallet else { return nil }
         return switch side {
-        case .buy: "\(MoneyFormat.usd(wallet.usd)) available"
-        case .sell: "\(MoneyFormat.btc(wallet.btc)) available"
+        case .buy: L10n.Trade.available(MoneyFormat.usd(wallet.usd))
+        case .sell: L10n.Trade.available(MoneyFormat.btc(wallet.btc))
         }
     }
 
@@ -173,7 +173,7 @@ final class TradeViewModel {
         // Lock the execution price at the moment of the tap. Ticks that arrive while the order
         // is being saved do not change it.
         guard let tick = market.snapshot.lastTick else {
-            fail("Waiting for the live price…")
+            fail(L10n.Trade.noLivePriceError)
             return
         }
 

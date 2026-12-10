@@ -15,7 +15,7 @@ struct HistoryView: View {
     var body: some View {
         NavigationStack {
             content
-                .navigationTitle("History")
+                .navigationTitle(L10n.Tab.history)
         }
     }
 
@@ -23,21 +23,21 @@ struct HistoryView: View {
     private var content: some View {
         switch viewModel.state {
         case .loading:
-            ProgressView("Loading trades…")
+            ProgressView(L10n.History.loading)
         case .failed:
             ContentUnavailableView {
-                Label("Couldn't load your trades", systemImage: "exclamationmark.triangle")
+                Label(L10n.History.loadFailed, systemImage: "exclamationmark.triangle")
             } actions: {
-                Button("Try again") { Task { await viewModel.retry() } }
+                Button(L10n.Common.tryAgain) { Task { await viewModel.retry() } }
                     .buttonStyle(.borderedProminent)
             }
         case .empty:
             ContentUnavailableView {
-                Label("No trades yet", systemImage: "list.bullet.rectangle")
+                Label(L10n.History.emptyTitle, systemImage: "list.bullet.rectangle")
             } description: {
-                Text("Your buys and sells will appear here.")
+                Text(L10n.History.emptyMessage)
             } actions: {
-                Button("Start trading", action: onStartTrading)
+                Button(L10n.History.startTrading, action: onStartTrading)
                     .buttonStyle(.borderedProminent)
             }
         case .trades(let trades):
@@ -58,8 +58,8 @@ struct HistoryView: View {
     /// "Today", "Yesterday", or "Mon, Dec 8".
     private static func title(for day: Date) -> String {
         let calendar = Calendar.current
-        if calendar.isDateInToday(day) { return "Today" }
-        if calendar.isDateInYesterday(day) { return "Yesterday" }
+        if calendar.isDateInToday(day) { return L10n.History.today }
+        if calendar.isDateInYesterday(day) { return L10n.History.yesterday }
         return day.formatted(.dateTime.weekday(.abbreviated).month(.abbreviated).day())
     }
 }
@@ -79,7 +79,7 @@ private struct TradeRow: View {
                 .accessibilityHidden(true)
 
             VStack(alignment: .leading, spacing: 2) {
-                Text(isBuy ? "Buy" : "Sell")
+                Text(isBuy ? L10n.Common.buy : L10n.Common.sell)
                     .font(.headline)
                 // Time only: the day is in the section header.
                 Text(trade.executedAt.formatted(date: .omitted, time: .standard))
@@ -96,7 +96,7 @@ private struct TradeRow: View {
                     .foregroundStyle(isBuy ? .tradeGreen : .tradeRed)
                     .lineLimit(1)
                     .minimumScaleFactor(0.8)
-                Text("\(MoneyFormat.usd(trade.usdAmount)) at \(MoneyFormat.usd(trade.price))")
+                Text(L10n.History.totalAtPrice(MoneyFormat.usd(trade.usdAmount), MoneyFormat.usd(trade.price)))
                     .font(.caption)
                     .foregroundStyle(.secondary)
                     .lineLimit(1)
@@ -106,11 +106,18 @@ private struct TradeRow: View {
         }
         .padding(.vertical, 2)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(
-            "\(isBuy ? "Bought" : "Sold") \(MoneyFormat.btc(trade.btcAmount)) "
-                + "for \(MoneyFormat.usd(trade.usdAmount)) at \(MoneyFormat.usd(trade.price)), "
-                + trade.executedAt.formatted(date: .abbreviated, time: .shortened)
-        )
+        .accessibilityLabel(accessibilityText)
+    }
+
+    /// Whole sentences (not "Bought"/"Sold" + fragments), so each can be translated with its own word order.
+    private var accessibilityText: String {
+        let btc = MoneyFormat.btc(trade.btcAmount)
+        let total = MoneyFormat.usd(trade.usdAmount)
+        let price = MoneyFormat.usd(trade.price)
+        let time = trade.executedAt.formatted(date: .abbreviated, time: .shortened)
+        return isBuy
+            ? L10n.History.boughtAccessibility(btc, total, price, time)
+            : L10n.History.soldAccessibility(btc, total, price, time)
     }
 }
 

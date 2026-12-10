@@ -27,24 +27,24 @@ struct CandlestickChart: View {
                 let color = candle.close >= candle.open ? Color.tradeGreen : Color.tradeRed
 
                 RuleMark(
-                    x: .value("Time", candle.openTime, unit: .minute),
-                    yStart: .value("Low", dollars(candle.low)),
-                    yEnd: .value("High", dollars(candle.high))
+                    x: .value(L10n.Chart.time, candle.openTime, unit: .minute),
+                    yStart: .value(L10n.Chart.low, dollars(candle.low)),
+                    yEnd: .value(L10n.Chart.high, dollars(candle.high))
                 )
                 .lineStyle(StrokeStyle(lineWidth: 1))
                 .foregroundStyle(color)
 
                 RectangleMark(
-                    x: .value("Time", candle.openTime, unit: .minute),
-                    yStart: .value("Open", dollars(candle.open)),
-                    yEnd: .value("Close", bodyEnd(candle)),
+                    x: .value(L10n.Chart.time, candle.openTime, unit: .minute),
+                    yStart: .value(L10n.Chart.open, dollars(candle.open)),
+                    yEnd: .value(L10n.Chart.close, bodyEnd(candle)),
                     width: .ratio(0.7)
                 )
                 .foregroundStyle(color)
             }
 
             if let livePrice {
-                RuleMark(y: .value("Live price", dollars(livePrice)))
+                RuleMark(y: .value(L10n.Chart.livePrice, dollars(livePrice)))
                     .lineStyle(StrokeStyle(lineWidth: 1, dash: [4, 3]))
                     .foregroundStyle(livePriceColor.opacity(0.7))
             }
@@ -90,7 +90,7 @@ struct CandlestickChart: View {
             }
         }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("Bitcoin price chart, last \(visible.count) minutes")
+        .accessibilityLabel(L10n.Chart.accessibilityLabel(visible.count))
         .accessibilityValue(accessibilitySummary)
     }
 
@@ -126,8 +126,8 @@ struct CandlestickChart: View {
 
     private var accessibilitySummary: String {
         guard let first = visible.first, let last = visible.last,
-              let low = visible.map(\.low).min(), let high = visible.map(\.high).max() else { return "No data" }
-        return "From \(MoneyFormat.usd(first.open)) to \(MoneyFormat.usd(last.close)). "
-            + "Low \(MoneyFormat.usd(low)), high \(MoneyFormat.usd(high))."
+              let low = visible.map(\.low).min(), let high = visible.map(\.high).max() else { return L10n.Chart.noData }
+        return L10n.Chart.summary(MoneyFormat.usd(first.open), MoneyFormat.usd(last.close),
+                                  MoneyFormat.usd(low), MoneyFormat.usd(high))
     }
 }

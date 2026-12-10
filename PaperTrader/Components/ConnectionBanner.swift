@@ -71,7 +71,7 @@ struct ConnectionBanner: View {
 
             Spacer(minLength: 0)
 
-            Button("Retry", action: onRetry)
+            Button(L10n.Common.retry, action: onRetry)
                 .font(.subheadline.weight(.semibold))
                 .buttonStyle(.bordered)
                 .buttonBorderShape(.capsule)
@@ -101,25 +101,25 @@ struct ConnectionBanner: View {
 
     private var title: String {
         switch notice {
-        case .offline: "You're offline"
-        case .reconnecting: "Reconnecting…"
-        case .delayed: "Live prices delayed"
-        case .unavailable: "Market data unavailable"
+        case .offline: L10n.Banner.offlineTitle
+        case .reconnecting: L10n.Banner.reconnectingTitle
+        case .delayed: L10n.Banner.delayedTitle
+        case .unavailable: L10n.Banner.unavailableTitle
         }
     }
 
     private var message: String {
         switch notice {
         case .offline:
-            "Trading is paused. Your portfolio uses the last known price until you reconnect."
+            L10n.Banner.offlineMessage
         case .reconnecting:
-            "Live prices will be back in a moment. Trading is paused until then."
+            L10n.Banner.reconnectingMessage
         case .delayed:
-            "We couldn't reach the price feed. We'll keep trying automatically, or tap Retry."
+            L10n.Banner.delayedMessage
         case .unavailable(regionBlocked: true):
-            "Binance isn't reachable from your region or network. Try another network or a VPN."
+            L10n.Banner.regionBlockedMessage
         case .unavailable(regionBlocked: false):
-            "Prices couldn't be loaded. We'll keep trying in the background."
+            L10n.Banner.unavailableMessage
         }
     }
 }

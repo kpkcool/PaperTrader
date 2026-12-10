@@ -42,19 +42,19 @@ struct RootView: View {
     var body: some View {
         TabView(selection: $selectedTab) {
             TradeView(viewModel: tradeViewModel)
-                .tabItem { Label("Trade", systemImage: "chart.line.uptrend.xyaxis") }
+                .tabItem { Label(L10n.Tab.trade, systemImage: "chart.line.uptrend.xyaxis") }
                 .tag(AppTab.trade)
 
             PortfolioView(viewModel: portfolioViewModel)
-                .tabItem { Label("Portfolio", systemImage: "wallet.pass") }
+                .tabItem { Label(L10n.Tab.portfolio, systemImage: "wallet.pass") }
                 .tag(AppTab.portfolio)
 
             HistoryView(viewModel: historyViewModel, onStartTrading: { selectedTab = .trade })
-                .tabItem { Label("History", systemImage: "list.bullet.rectangle") }
+                .tabItem { Label(L10n.Tab.history, systemImage: "list.bullet.rectangle") }
                 .tag(AppTab.history)
 
             SettingsView(viewModel: settingsViewModel)
-                .tabItem { Label("Settings", systemImage: "gearshape") }
+                .tabItem { Label(L10n.Tab.settings, systemImage: "gearshape") }
                 .tag(AppTab.settings)
         }
         .task { await container.portfolioStore.load() }
