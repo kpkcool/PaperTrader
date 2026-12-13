@@ -15,7 +15,7 @@ each flow, step by step, in plain English. File names are given so you can follo
 9. [Errors and what the user sees](#9-errors-and-what-the-user-sees)
 10. [Testing strategy](#10-testing-strategy)
 11. [UI, accessibility and localization](#11-ui-accessibility-and-localization)
-12. [How this maps to Kotlin Multiplatform](#12-how-this-maps-to-kotlin-multiplatform)
+12. [Why these choices](#12-why-these-choices)
 
 ---
 
@@ -229,7 +229,11 @@ stateDiagram-v2
    **candle history** to fill the gap and merges it by open time. If that reload fails, it keeps
    retrying every 10 seconds while live.
 5. **What the user sees** (`ConnectionBanner`, `ConnectionNotice`):
-   - Nothing for the first **5 seconds** of a reconnect, so short blips don't flicker on screen.
+   - Nothing for the first **5 seconds** of a reconnect, so short blips don't flicker on screen. The timer
+     starts when the reconnect starts (`MarketStore.connectingSince`), not when prices stopped, so coming
+     back after a long time offline doesn't flash a banner either. The status pill shows a spinner meanwhile.
+   - The **first connection** at launch shows "Connecting…" in the pill and no banner: the cached price and
+     chart are already on screen, and nothing has dropped.
    - Then **"Reconnecting…"**, and **"Live prices delayed"** after **30 seconds**, with a Retry button.
    - **"You're offline"** when there's no network. The price turns grey as the "last known price",
      and **trading is paused** (the stale price guard).
@@ -333,7 +337,7 @@ error haptic. Network problems appear in the **banner**, because they affect the
 | `DomainTests` (44) | Swift Testing | Price parsing, money conversions and rounding, overflow, engine rules (buy/sell maths, minimum, balance, decimals) |
 | `DataLayerTests` (25) | Swift Testing | Binance JSON decoding, REST errors (451/403), the market feed with a **fake socket and clock** (history then live, offline, reconnect, history retry), SwiftData save/rollback, candle cache |
 | `UseCasesTests` (8) | Swift Testing | `TradingService`: a buy saves wallet and ledger, stale price refused, engine errors passed through, save failure leaves the wallet unchanged, second order mid-save refused (a gate pauses the save), reset; `LastPriceRecorder` saves at most once per interval |
-| `PaperTraderTests` (8) | Swift Testing | Formatting, Trade view model (button state, quick amounts) |
+| `PaperTraderTests` (12) | Swift Testing | Formatting, Trade view model (button state, quick amounts), connection banner rules (first connect, reconnect grace and delay, back from offline) |
 | `PaperTraderUITests` (1) | XCTest | Every tab opens |
 
 The design makes testing easy: the engine is pure, the network and database sit behind protocols,
@@ -358,9 +362,27 @@ and time is injected (`now:`), so tests are fast and never flaky. The package te
 - **App Store readiness:** app icon (light, dark and tinted), launch screen, privacy manifest
   (no tracking, no data collected), export-compliance flag, finance category.
 
-## 12. How this maps to Kotlin Multiplatform
+## 12. Why these choices
 
-The company's production app shares logic with KMP. This project keeps the same shape natively:
+**Native Swift and SwiftUI.** We wanted the app to feel at home on iPhone and iPad, and to use Apple's
+own tools for everything: SwiftUI for the screens, Swift Charts for the candlesticks, SwiftData for
+storage, URLSession for the network, and Swift concurrency for live data. That means no third-party
+libraries to update or audit, and the compiler checks thread safety for us (Swift 6).
+
+**Logic in its own package.** The screens only show things; all the rules live in `PaperTraderCore`.
+This keeps each part small and easy to test: the core tests run on the Mac in seconds, without a
+simulator. It also makes the boundaries real: the compiler won't let the UI or the trading rules
+reach into networking or the database.
+
+**Whole numbers for money.** It's a trading app, so amounts must be exact. Integers in the smallest
+unit (cents, satoshis) never drift, and separate types stop dollars and bitcoin being mixed up.
+
+**Actors for anything shared.** The live feed, the order service and the database each run on their
+own actor, so two things can never change the same state at once. That's what makes a double tap
+safe and the live price stream reliable.
+
+**The same shape as Kotlin Multiplatform.** Keeping the logic in a separate module is the same idea as
+a KMP shared module, so the design translates directly:
 
 | KMP | PaperTrader |
 |---|---|
@@ -371,5 +393,5 @@ The company's production app shares logic with KMP. This project keeps the same 
 | Coroutines + `Mutex` for serialised work | Actors + the `isBusy` guard |
 | SwiftUI / Compose UI consuming shared state | SwiftUI app target consuming Core state |
 
-If the team later wanted to move this logic into KMP, the boundaries are already in the same places:
-the UI would keep its view models and swap the Swift package for the shared framework.
+Because the boundaries already sit in the same places, the logic could move to KMP later without
+touching the screens: the view models would stay, and only the package would be replaced.

@@ -8,14 +8,21 @@ Native **Swift 6 + SwiftUI**, iOS 17+, iPhone and iPad. No third-party dependenc
 
 ## Demo
 
-▶️ **[Watch the 35-second demo](docs/images/demo.mp4)**: launch and live price, a buy with its
-confirmation, the live portfolio, switching to light mode, the trade history, and a sell.
+<p align="center">
+  <img src="docs/images/demo.gif" width="300" alt="PaperTrader demo: live price, buying and selling, portfolio, settings and history">
+</p>
+
+Launch and live price, a buy with its confirmation, the live portfolio, switching to light mode, the trade
+history, and a sell. ▶️ **[Full-quality video](docs/images/demo.mp4)** (35 seconds).
 
 ## Screenshots
 
-| Trade | Portfolio | History | Settings | Offline |
-|---|---|---|---|---|
-| ![Trade](docs/images/screenshots/trade.png) | ![Portfolio](docs/images/screenshots/portfolio.png) | ![History](docs/images/screenshots/history.png) | ![Settings](docs/images/screenshots/settings.png) | ![Offline](docs/images/screenshots/offline.png) |
+<!-- An HTML table so every screenshot gets the same fixed width (Markdown tables size columns by their text).
+     368 = 170 × 2796 / 1290, the screenshots' own proportions, so nothing is stretched. -->
+<table>
+  <tr><th>Trade</th><th>Portfolio</th><th>History</th><th>Settings</th><th>Offline</th></tr>
+  <tr><td><img src="docs/images/screenshots/trade.png" width="170" height="368" alt="Trade screen"></td><td><img src="docs/images/screenshots/portfolio.png" width="170" height="368" alt="Portfolio screen"></td><td><img src="docs/images/screenshots/history.png" width="170" height="368" alt="History screen"></td><td><img src="docs/images/screenshots/settings.png" width="170" height="368" alt="Settings screen"></td><td><img src="docs/images/screenshots/offline.png" width="170" height="368" alt="Offline screen"></td></tr>
+</table>
 
 The **Offline** screenshot shows network loss: a clear banner, the price greyed out as the last known
 price, the cached chart, and trading paused until a live price returns.
@@ -57,7 +64,7 @@ choose your own team under *Signing & Capabilities*.
 | App: formatters and Trade view model | Xcode, PaperTrader scheme, **⌘U** | simulator |
 | UI smoke test: every tab opens | Xcode, PaperTrader scheme, **⌘U** | simulator |
 
-There are 86 tests in total: 77 in the package (Swift Testing), 8 app unit tests and 1 UI test.
+There are 90 tests in total: 77 in the package (Swift Testing), 12 app unit tests and 1 UI test.
 Networking is tested with a fake transport and a fake socket, and persistence with an in-memory
 store, so the tests never touch the real network or the real database.
 
@@ -71,24 +78,24 @@ store, so the tests never touch the real network or the real database.
   because each layer is a separate module.
 - The **app target** only shows things. Views have no logic; view models map Core state to what
   the screen shows.
-- The package plays the same role as a **Kotlin Multiplatform shared module**: the same split
-  between shared logic and platform UI, done natively in Swift.
+- Keeping the logic in its own package is the same idea as a **Kotlin Multiplatform shared module**:
+  the rules sit apart from the UI, so they could be shared or moved later without touching the screens.
 
 The full explanation, with every flow step by step, is in **[ARCHITECTURE.md](ARCHITECTURE.md)**.
 
-## Key decisions
+## Why we built it this way
 
-| Decision | Why |
+| Choice | Why |
 |---|---|
-| **Native Swift / SwiftUI** | The recruiter confirmed a fully native app is acceptable. It shows platform depth, and the shared-module idea is kept through the local package. |
-| **Local Swift package for Core** | Same role as a KMP shared module. Layers are separate modules, so the compiler stops the UI or Domain from reaching into networking or the database. `swift test` runs the core tests in seconds. |
-| **Money as integers, never `Double`** | USD is stored as cents and BTC as satoshis (`Int64`), each with its own type so they can't be mixed up. Binance price strings are parsed straight into cents. Conversions use 128-bit intermediate maths so they can't overflow, and rounding never favours the user. |
-| **Pure `TradingEngine`** | Wallet + side + amount + price in, new wallet + trade (or a typed error) out. No I/O, so every rule is unit tested. |
-| **`TradingService` actor** | Orders run one at a time, and an `isBusy` guard covers actor re-entrancy, so a double tap can never spend the same balance twice. The price is locked at the tap. |
-| **SwiftData behind a protocol** | First-party, no dependencies. Each trade is one save (wallets and ledger row together, rolled back on failure). The versioned schema allows future migrations. The protocol keeps the database swappable, for example with GRDB. |
-| **Swift 6 strict concurrency** | Live price stream, REST and trades all touch shared state. The compiler rules out data races. |
-| **`AsyncStream` for live state** | Core publishes snapshots; view models read them in `.task {}`, which cancels automatically when the view goes away. |
-| **Swift Charts** | The candlestick chart is built with `RuleMark` wicks and `RectangleMark` bodies. No chart library. |
+| **Native Swift and SwiftUI** | The best experience on iPhone and iPad: a native look and feel, Apple's own frameworks (Swift Charts, SwiftData, Swift concurrency), and no third-party libraries to keep up to date. |
+| **Business logic in its own Swift package** | The rules, networking and storage live apart from the screens. Each layer is a separate module, so the compiler stops the UI from reaching into the network or the database. The core tests run in seconds with `swift test`. |
+| **Money stored as whole numbers** | `Double` can't store most decimal amounts exactly, so balances would slowly drift. We store cents and satoshis as `Int64`, with separate types so dollars and bitcoin can't be mixed up. Binance prices are read straight into cents, conversions can't overflow, and rounding can never create money. |
+| **A pure trading engine** | Same input, same output: no network, no database, no clock. Every trading rule is easy to unit test on its own. |
+| **One order at a time** | A fast double tap must never spend the same money twice. The `TradingService` actor runs orders one by one, a busy flag closes the gap while an order is saving, and the price is locked at the moment of the tap. |
+| **SwiftData behind a protocol** | Built into iOS, so no dependencies. Each trade is a single save: both wallets and the history row change together, or not at all. The versioned schema keeps future updates safe, and the protocol keeps the database replaceable. |
+| **Swift 6 strict concurrency** | Live prices, chart updates and trades all happen at the same time. Strict concurrency lets the compiler prove there are no data races. |
+| **Live data as `AsyncStream`** | Screens subscribe to live updates and stop automatically when they close, so nothing keeps running in the background by mistake. |
+| **Swift Charts for the candlesticks** | Apple's chart framework draws the K-line chart (wicks and bodies), so the app doesn't depend on a chart library. |
 
 ## Edge cases handled
 
@@ -104,8 +111,10 @@ The full explanation, with every flow step by step, is in **[ARCHITECTURE.md](AR
   the monitor misses a change.
 - **Background / foreground:** closes the socket in the background, then reconnects and refreshes
   the chart on return.
-- **Flaky connections:** the banner waits 5 s before showing "Reconnecting…" and says
-  "Live prices delayed" after 30 s, so short blips don't flicker on screen.
+- **Flaky connections:** a reconnect shows a spinner in the status pill, and the banner only appears
+  if it takes over 5 s ("Reconnecting…"), then "Live prices delayed" after 30 s. The timer starts with
+  the reconnect itself, so a quick reconnect after time offline never flashes a banner. The first
+  connection at launch shows "Connecting…" with no banner.
 
 **Trading**
 - **Stale price guard:** Buy and Sell are disabled when the last price is more than 5 s old, with
