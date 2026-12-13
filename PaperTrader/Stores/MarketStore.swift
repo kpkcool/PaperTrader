@@ -22,10 +22,12 @@ final class MarketStore {
     private(set) var snapshot = MarketSnapshot()
     /// Direction of the latest tick compared with the one before: drives the green/red price color.
     private(set) var priceDirection: PriceDirection = .unchanged
-    /// When prices stopped being live (nil while live). Starts "now", since the app launches not yet live.
-    private(set) var notLiveSince: Date? = .now
+    /// When the current connection attempt started (nil unless connecting or reconnecting).
+    /// The banner's grace period is measured from here, not from when prices stopped: after time offline,
+    /// a reconnect that takes a second must not flash a "Reconnecting" banner just because the outage was long.
+    private(set) var connectingSince: Date?
     /// The banner to show, if any. Re-evaluated on every update and once a second (see `tickNotice`),
-    /// because it depends on how long prices have not been live.
+    /// because it depends on how long the connection attempt has been running.
     private(set) var notice: ConnectionNotice?
 
     @ObservationIgnored private let market: any MarketRepository
@@ -45,8 +47,15 @@ final class MarketStore {
     }
 
     private func updateNotice() {
-        let next = ConnectionNotice(connection: snapshot.connection, notLiveSince: notLiveSince, now: .now)
+        let next = ConnectionNotice(connection: snapshot.connection, connectingSince: connectingSince, now: .now)
         if next != notice { notice = next }
+    }
+
+    private static func isConnecting(_ connection: ConnectionStatus) -> Bool {
+        switch connection {
+        case .connecting, .reconnecting: true
+        case .idle, .live, .offline, .unavailable: false
+        }
     }
 
     /// Reconnects now and reloads the chart (Retry buttons).
@@ -67,10 +76,11 @@ final class MarketStore {
                 // Same price: keep the previous color rather than flickering to neutral.
             }
             snapshot = next
-            if next.connection == .live {
-                notLiveSince = nil
-            } else if notLiveSince == nil {
-                notLiveSince = .now
+            // Retries between attempts (reconnecting in 1 s, 2 s, …) are one attempt for this timer.
+            if Self.isConnecting(next.connection) {
+                if connectingSince == nil { connectingSince = .now }
+            } else {
+                connectingSince = nil
             }
             updateNotice()
             if let tick = next.lastTick {

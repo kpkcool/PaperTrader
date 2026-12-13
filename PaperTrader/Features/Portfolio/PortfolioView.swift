@@ -157,9 +157,11 @@ struct PortfolioView: View {
 
     private var quickActions: some View {
         HStack(spacing: 36) {
-            QuickActionButton(title: L10n.Common.buy, systemImage: "arrow.down") { onTrade(.buy) }
-            QuickActionButton(title: L10n.Common.sell, systemImage: "arrow.up") { onTrade(.sell) }
-            QuickActionButton(title: L10n.Tab.history, systemImage: "clock.arrow.circlepath", action: onShowHistory)
+            // Green and red, as Buy and Sell are everywhere else in the app; History is not a trade, so brand violet.
+            QuickActionButton(title: L10n.Common.buy, systemImage: "arrow.down", tint: .tradeGreen) { onTrade(.buy) }
+            QuickActionButton(title: L10n.Common.sell, systemImage: "arrow.up", tint: .tradeRed) { onTrade(.sell) }
+            QuickActionButton(title: L10n.Tab.history, systemImage: "clock.arrow.circlepath", tint: .accentColor,
+                              action: onShowHistory)
         }
         .frame(maxWidth: .infinity)
     }
@@ -249,10 +251,11 @@ struct PortfolioView: View {
     }
 }
 
-/// A round accent-coloured button with a label under it, as on a wallet's home screen.
+/// A round coloured button with a label under it, as on a wallet's home screen.
 private struct QuickActionButton: View {
     let title: String
     let systemImage: String
+    let tint: Color
     let action: () -> Void
 
     @ScaledMetric(relativeTo: .body) private var diameter: CGFloat = 50
@@ -264,7 +267,7 @@ private struct QuickActionButton: View {
                     .font(.title3.weight(.semibold))
                     .foregroundStyle(.white)
                     .frame(width: diameter, height: diameter)
-                    .background(Color.accentColor.gradient, in: Circle())
+                    .background(tint.gradient, in: Circle())
                 Text(title)
                     .font(.footnote.weight(.medium))
                     .foregroundStyle(.primary)

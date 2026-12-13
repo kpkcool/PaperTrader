@@ -28,7 +28,7 @@ The app has two parts:
 - **The Core package** (`Packages/PaperTraderCore/`) is everything the app knows and does: the money
   types, the trading rules, talking to Binance, and saving to the database.
 
-![PaperTrader architecture](docs/architecture.svg)
+![PaperTrader architecture](docs/images/architecture.svg)
 
 Think of it like a restaurant:
 - **Domain** is the recipe book: the rules, which never change depending on who cooks.

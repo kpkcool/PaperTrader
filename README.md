@@ -9,11 +9,11 @@ Native **Swift 6 + SwiftUI**, iOS 17+, iPhone and iPad. No third-party dependenc
 <!--
 ## Screenshots
 
-Add the images to docs/screenshots/ and remove this comment.
+Add the images to docs/images/screenshots/ and remove this comment.
 
 | Trade | Portfolio | History | Settings |
 |---|---|---|---|
-| ![Trade](docs/screenshots/trade.png) | ![Portfolio](docs/screenshots/portfolio.png) | ![History](docs/screenshots/history.png) | ![Settings](docs/screenshots/settings.png) |
+| ![Trade](docs/images/screenshots/trade.png) | ![Portfolio](docs/images/screenshots/portfolio.png) | ![History](docs/images/screenshots/history.png) | ![Settings](docs/images/screenshots/settings.png) |
 -->
 
 ## What it does
@@ -59,7 +59,7 @@ store, so the tests never touch the real network or the real database.
 
 ## Architecture in one minute
 
-![PaperTrader architecture](docs/architecture.svg)
+![PaperTrader architecture](docs/images/architecture.svg)
 
 - The app is **Clean Architecture + MVVM**. All business logic lives in a local Swift package,
   `PaperTraderCore`, split into three modules: **Domain**, **DataLayer** and **UseCases**.

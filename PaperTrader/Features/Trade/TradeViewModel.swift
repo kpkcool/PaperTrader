@@ -43,6 +43,16 @@ final class TradeViewModel {
     var isPriceLive: Bool { market.snapshot.connection == .live && market.snapshot.lastTick != nil }
     var wallet: Wallet? { portfolio.portfolio?.wallet }
 
+    /// Whether the selected side has anything to spend (USD to buy, BTC to sell). With nothing to spend,
+    /// the 25/50/75/Max chips would only fill "0".
+    var hasBalanceToSpend: Bool {
+        guard let wallet else { return false }
+        return switch side {
+        case .buy: wallet.usd.isPositive
+        case .sell: wallet.btc.isPositive
+        }
+    }
+
     var hasAmount: Bool { !amountText.trimmingCharacters(in: .whitespaces).isEmpty }
 
     func canSubmit(at now: Date) -> Bool {

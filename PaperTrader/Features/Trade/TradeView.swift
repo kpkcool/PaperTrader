@@ -11,41 +11,71 @@ import SwiftUI
 struct TradeView: View {
     @Bindable var viewModel: TradeViewModel
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
+    /// Owned here (not in the order form) so a tap anywhere on the screen and the keyboard's Done button
+    /// can both close the keypad. The decimal pad has no return key of its own.
+    @FocusState private var amountFocused: Bool
+    /// Scroll target: the order form, so the Buy/Sell button can be brought above the keypad.
+    private static let orderFormID = "orderForm"
 
     var body: some View {
         NavigationStack {
-            ScrollView {
-                Group {
-                    if horizontalSizeClass == .regular {
-                        HStack(alignment: .top, spacing: 16) {
+            // Lets the screen scroll the order form into view when the keypad opens.
+            ScrollViewReader { proxy in
+                ScrollView {
+                    Group {
+                        if horizontalSizeClass == .regular {
+                            HStack(alignment: .top, spacing: 16) {
+                                VStack(spacing: 16) {
+                                    banner
+                                    header
+                                    chart(height: 380)
+                                }
+                                OrderForm(viewModel: viewModel, amountFocused: $amountFocused)
+                                    .id(Self.orderFormID)
+                                    .frame(width: 380)
+                            }
+                            .frame(maxWidth: 1100)
+                        } else {
                             VStack(spacing: 16) {
                                 banner
                                 header
-                                chart(height: 380)
+                                chart(height: 240)
+                                OrderForm(viewModel: viewModel, amountFocused: $amountFocused)
+                                    .id(Self.orderFormID)
                             }
-                            OrderForm(viewModel: viewModel)
-                                .frame(width: 380)
-                        }
-                        .frame(maxWidth: 1100)
-                    } else {
-                        VStack(spacing: 16) {
-                            banner
-                            header
-                            chart(height: 240)
-                            OrderForm(viewModel: viewModel)
                         }
                     }
+                    .padding()
+                    .frame(maxWidth: .infinity)
+                    // A tap outside the amount field closes the keypad. Buttons and the field handle their own
+                    // taps first, so this only fires on the rest of the screen.
+                    .contentShape(Rectangle())
+                    .onTapGesture { amountFocused = false }
+                    .animation(.snappy, value: viewModel.market.notice)
                 }
-                .padding()
-                .frame(maxWidth: .infinity)
-                .animation(.snappy, value: viewModel.market.notice)
+                .background(Color(.systemGroupedBackground))
+                .navigationTitle(L10n.Tab.trade)
+                // Over the bottom of the screen, next to the Buy/Sell button the user just tapped.
+                .toast(viewModel.toast) { viewModel.toast = nil }
+                .navigationBarTitleDisplayMode(.inline)
+                .scrollDismissesKeyboard(.interactively)
+                .toolbar {
+                    ToolbarItemGroup(placement: .keyboard) {
+                        Spacer()
+                        Button(L10n.Common.done) { amountFocused = false }
+                            .fontWeight(.semibold)
+                    }
+                }
+                .onChange(of: amountFocused) { _, isFocused in
+                    guard isFocused else { return }
+                    // Wait for the keypad to finish sliding up, so the scroll uses the final visible area,
+                    // then bring the bottom of the order form (the Buy/Sell button) above the keypad.
+                    Task {
+                        try? await Task.sleep(for: .milliseconds(350))
+                        withAnimation(.snappy) { proxy.scrollTo(Self.orderFormID, anchor: .bottom) }
+                    }
+                }
             }
-            .background(Color(.systemGroupedBackground))
-            .navigationTitle(L10n.Tab.trade)
-            // Over the bottom of the screen, next to the Buy/Sell button the user just tapped.
-            .toast(viewModel.toast) { viewModel.toast = nil }
-            .navigationBarTitleDisplayMode(.inline)
-            .scrollDismissesKeyboard(.interactively)
         }
     }
 
@@ -305,7 +335,7 @@ private struct ConnectionPill: View {
     var body: some View {
         HStack(spacing: 5) {
             switch connection {
-            case .connecting, .reconnecting:
+            case .idle, .connecting, .reconnecting:
                 // Working on it: a spinner, so the wait never looks stuck.
                 ProgressView()
                     .controlSize(.mini)
@@ -328,8 +358,8 @@ private struct ConnectionPill: View {
     private var color: Color {
         switch connection {
         case .live: .green
-        case .connecting, .reconnecting: .orange
-        case .idle, .offline, .unavailable: .secondary
+        case .idle, .connecting, .reconnecting: .orange
+        case .offline, .unavailable: .secondary
         }
     }
 }
@@ -338,7 +368,7 @@ private struct ConnectionPill: View {
 
 private struct OrderForm: View {
     @Bindable var viewModel: TradeViewModel
-    @FocusState private var amountFocused: Bool
+    var amountFocused: FocusState<Bool>.Binding
 
     private var sideColor: Color { viewModel.side == .buy ? .tradeGreen : .tradeRed }
 
@@ -358,7 +388,7 @@ private struct OrderForm: View {
                 }
                 QuickAmountChip(title: L10n.Trade.max) { viewModel.fill(percent: 100) }
             }
-            .disabled(viewModel.wallet == nil || viewModel.isExecuting)
+            .disabled(!viewModel.hasBalanceToSpend || viewModel.isExecuting)
 
             // Re-evaluated every second so the button greys out by itself once the price is > 5s old.
             TimelineView(.periodic(from: .now, by: 1)) { context in
@@ -380,14 +410,21 @@ private struct OrderForm: View {
 
     private var amountField: some View {
         VStack(alignment: .leading, spacing: 6) {
-            Text(L10n.Trade.amount)
-                .font(.subheadline.weight(.medium))
-                .foregroundStyle(.secondary)
+            HStack(alignment: .firstTextBaseline) {
+                Text(L10n.Trade.amount)
+                    .font(.subheadline.weight(.medium))
+                Spacer()
+                if let available = viewModel.availableText {
+                    Text(available)
+                        .font(.footnote.monospacedDigit())
+                }
+            }
+            .foregroundStyle(.secondary)
 
             HStack(spacing: 8) {
                 TextField(L10n.Trade.amountPlaceholder, text: $viewModel.amountText)
                     .keyboardType(.decimalPad)
-                    .focused($amountFocused)
+                    .focused(amountFocused)
                     .font(.title2.weight(.semibold).monospacedDigit())
                     .accessibilityLabel(amountAccessibilityLabel)
 
@@ -412,20 +449,14 @@ private struct OrderForm: View {
             .background(Color(.tertiarySystemFill), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
             .overlay {
                 RoundedRectangle(cornerRadius: 14, style: .continuous)
-                    .strokeBorder(amountFocused ? sideColor : .clear, lineWidth: 1.5)
+                    .strokeBorder(amountFocused.wrappedValue ? sideColor : .clear, lineWidth: 1.5)
             }
             .contentShape(Rectangle())
-            .onTapGesture { amountFocused = true }
+            .onTapGesture { amountFocused.wrappedValue = true }
 
-            HStack {
-                Text(viewModel.estimate ?? "")
-                Spacer()
-                if let available = viewModel.availableText {
-                    Text(available)
-                }
-            }
-            .font(.footnote.monospacedDigit())
-            .foregroundStyle(.secondary)
+            Text(viewModel.estimate ?? " ")  // a space keeps the line's height, so nothing jumps
+                .font(.footnote.monospacedDigit())
+                .foregroundStyle(.secondary)
         }
     }
 
@@ -437,7 +468,7 @@ private struct OrderForm: View {
 
     private func actionButton(now: Date) -> some View {
         Button {
-            amountFocused = false
+            amountFocused.wrappedValue = false
             Task { await viewModel.submit() }
         } label: {
             VStack(spacing: 2) {

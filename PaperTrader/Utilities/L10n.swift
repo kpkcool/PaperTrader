@@ -29,6 +29,7 @@ nonisolated enum L10n {
         static var retry: String { String(localized: "common.retry", comment: "Button: try loading market data again") }
         static var tryAgain: String { String(localized: "common.tryAgain", comment: "Button: try loading saved data again") }
         static var cancel: String { String(localized: "common.cancel", comment: "Alert button") }
+        static var done: String { String(localized: "common.done", comment: "Button above the keyboard that closes it") }
         static var buy: String { String(localized: "common.side.buy", comment: "Trade side") }
         static var sell: String { String(localized: "common.side.sell", comment: "Trade side") }
         static var bitcoin: String { String(localized: "common.asset.bitcoin", comment: "Asset name") }
@@ -40,7 +41,6 @@ nonisolated enum L10n {
 
     /// The connection status shown next to the price.
     nonisolated enum Connection {
-        static var paused: String { String(localized: "connection.status.paused", comment: "Connection status: the price feed is stopped") }
         static var connecting: String { String(localized: "connection.status.connecting", comment: "Connection status") }
         static var live: String { String(localized: "connection.status.live", comment: "Connection status: receiving live prices") }
         static var reconnecting: String { String(localized: "connection.status.reconnecting", comment: "Connection status") }
@@ -180,6 +180,7 @@ nonisolated enum L10n {
             String(format: String(localized: "settings.account.resetAlert.message", comment: "The argument is the starting balance"), balance)
         }
         static var reset: String { String(localized: "settings.account.resetAlert.confirm", comment: "Alert button") }
+        static var resetFailed: String { String(localized: "settings.account.resetFailed", comment: "Toast when the reset could not be saved") }
         static func resetDone(_ balance: String) -> String {
             String(format: String(localized: "settings.account.resetDone", comment: "Toast; the argument is the starting balance"), balance)
         }

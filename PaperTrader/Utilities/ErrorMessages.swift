@@ -50,7 +50,9 @@ extension ConnectionStatus {
     /// Short status line shown under the live price.
     var label: String {
         switch self {
-        case .idle: L10n.Connection.paused
+        // Idle is only visible for a moment at launch, before the feed starts (in the background the app
+        // is not on screen), so it reads as the start of connecting rather than "paused".
+        case .idle: L10n.Connection.connecting
         case .connecting: L10n.Connection.connecting
         case .live: L10n.Connection.live
         // No countdown: with jitter it jumps around and reads as noise. A spinner shows it's working.

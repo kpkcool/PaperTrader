@@ -101,3 +101,40 @@ struct TradeViewModelTests {
         #expect(viewModel.amountText.isEmpty)
     }
 }
+
+/// When the connection banner appears. Pure logic, so it is tested with fixed times.
+@MainActor
+@Suite("ConnectionNotice")
+struct ConnectionNoticeTests {
+    private let start = Date(timeIntervalSince1970: 1_000_000)
+
+    @Test("A first connection shows no banner, unless it is unusually slow")
+    func firstConnection() {
+        #expect(ConnectionNotice(connection: .connecting, connectingSince: start, now: start.addingTimeInterval(10)) == nil)
+        #expect(ConnectionNotice(connection: .connecting, connectingSince: start, now: start.addingTimeInterval(31)) == .delayed)
+    }
+
+    @Test("A reconnect waits 5 s, then says reconnecting, then delayed after 30 s")
+    func reconnecting() {
+        let status = ConnectionStatus.reconnecting(retryIn: .seconds(1))
+        #expect(ConnectionNotice(connection: status, connectingSince: start, now: start.addingTimeInterval(2)) == nil)
+        #expect(ConnectionNotice(connection: status, connectingSince: start, now: start.addingTimeInterval(10)) == .reconnecting)
+        #expect(ConnectionNotice(connection: status, connectingSince: start, now: start.addingTimeInterval(31)) == .delayed)
+    }
+
+    @Test("Back online after a long outage: no flash, because the timer starts with the reconnect")
+    func backFromOffline() {
+        // Offline for a minute, then reconnecting for 1 s: the attempt is what counts, not the outage.
+        let reconnectStarted = start.addingTimeInterval(60)
+        let status = ConnectionStatus.reconnecting(retryIn: .zero)
+        #expect(ConnectionNotice(connection: status, connectingSince: reconnectStarted,
+                                 now: reconnectStarted.addingTimeInterval(1)) == nil)
+    }
+
+    @Test("Live and idle never show a banner; offline shows it at once")
+    func otherStates() {
+        #expect(ConnectionNotice(connection: .live, connectingSince: nil, now: start) == nil)
+        #expect(ConnectionNotice(connection: .idle, connectingSince: start, now: start.addingTimeInterval(60)) == nil)
+        #expect(ConnectionNotice(connection: .offline, connectingSince: start, now: start) == .offline)
+    }
+}

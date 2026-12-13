@@ -309,6 +309,18 @@
         }
       }
     },
+    "common.done" : {
+      "comment" : "Button above the keyboard that closes it",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Done"
+          }
+        }
+      }
+    },
     "common.retry" : {
       "comment" : "Button: try loading market data again",
       "extractionState" : "manual",
@@ -389,18 +401,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Offline"
-          }
-        }
-      }
-    },
-    "connection.status.paused" : {
-      "comment" : "Connection status: the price feed is stopped",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Paused"
           }
         }
       }
@@ -923,6 +923,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Account reset · %@ and 0 BTC"
+          }
+        }
+      }
+    },
+    "settings.account.resetFailed" : {
+      "comment" : "Toast when the reset could not be saved",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Couldn't reset the account. Please try again."
           }
         }
       }

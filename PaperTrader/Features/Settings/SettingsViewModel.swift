@@ -44,7 +44,9 @@ final class SettingsViewModel {
                 style: .success
             )
         } catch {
-            toast = Toast(message: error.message, style: .failure)
+            // `saveFailed` reads as a trade error ("The trade couldn't be saved"), so a reset says so in its own words.
+            let message = error == .saveFailed ? L10n.Settings.resetFailed : error.message
+            toast = Toast(message: message, style: .failure)
         }
     }
 }

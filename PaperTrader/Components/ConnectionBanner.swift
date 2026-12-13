@@ -22,7 +22,7 @@ enum ConnectionNotice: Equatable {
     /// After this long without live prices, stop spinning and show the calm "delayed" message.
     static let delayedAfter: TimeInterval = 30
 
-    init?(connection: ConnectionStatus, notLiveSince: Date?, now: Date) {
+    init?(connection: ConnectionStatus, connectingSince: Date?, now: Date) {
         switch connection {
         case .live, .idle:
             return nil
@@ -32,8 +32,15 @@ enum ConnectionNotice: Equatable {
             self = .unavailable(regionBlocked: true)
         case .unavailable:
             self = .unavailable(regionBlocked: false)
-        case .connecting, .reconnecting:
-            let waited = notLiveSince.map { now.timeIntervalSince($0) } ?? 0
+        case .connecting:
+            // The first connection (launch, or back from the background). Nothing has dropped: the pill says
+            // "Connecting…" and the cached price and chart are on screen, so a "Reconnecting" banner would
+            // contradict it. Speak up only if connecting takes unusually long.
+            let waited = connectingSince.map { now.timeIntervalSince($0) } ?? 0
+            if waited < Self.delayedAfter { return nil }
+            self = .delayed
+        case .reconnecting:
+            let waited = connectingSince.map { now.timeIntervalSince($0) } ?? 0
             if waited < Self.gracePeriod { return nil }
             self = waited < Self.delayedAfter ? .reconnecting : .delayed
         }
