@@ -59,18 +59,7 @@ store, so the tests never touch the real network or the real database.
 
 ## Architecture in one minute
 
-```mermaid
-flowchart TD
-    UI["App target (SwiftUI)<br/>Views · ViewModels · Stores"]
-    UC["UseCases<br/>TradingService (actor)"]
-    DOM["Domain<br/>Models · Money types · TradingEngine · Protocols"]
-    DATA["DataLayer<br/>Binance REST + WebSocket · SwiftData · Connectivity"]
-    UI --> UC
-    UI --> DOM
-    UC --> DOM
-    DATA -. implements protocols .-> DOM
-    UI -. wires in .-> DATA
-```
+![PaperTrader architecture](docs/architecture.svg)
 
 - The app is **Clean Architecture + MVVM**. All business logic lives in a local Swift package,
   `PaperTraderCore`, split into three modules: **Domain**, **DataLayer** and **UseCases**.

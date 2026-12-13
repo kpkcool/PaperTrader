@@ -28,24 +28,7 @@ The app has two parts:
 - **The Core package** (`Packages/PaperTraderCore/`) is everything the app knows and does: the money
   types, the trading rules, talking to Binance, and saving to the database.
 
-```mermaid
-flowchart LR
-    subgraph App["App target (SwiftUI)"]
-        V[Views] --> VM[ViewModels]
-        VM --> S[Stores]
-    end
-    subgraph Core["PaperTraderCore (Swift package)"]
-        UC[UseCases]
-        D[Domain]
-        DL[DataLayer]
-    end
-    S --> UC
-    S --> D
-    UC --> D
-    DL -. implements .-> D
-    DL <--> B[(Binance<br/>REST + WebSocket)]
-    DL <--> DB[(SwiftData<br/>on device)]
-```
+![PaperTrader architecture](docs/architecture.svg)
 
 Think of it like a restaurant:
 - **Domain** is the recipe book: the rules, which never change depending on who cooks.
