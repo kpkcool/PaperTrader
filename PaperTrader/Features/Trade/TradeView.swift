@@ -42,6 +42,8 @@ struct TradeView: View {
             }
             .background(Color(.systemGroupedBackground))
             .navigationTitle(L10n.Tab.trade)
+            // Over the bottom of the screen, next to the Buy/Sell button the user just tapped.
+            .toast(viewModel.toast) { viewModel.toast = nil }
             .navigationBarTitleDisplayMode(.inline)
             .scrollDismissesKeyboard(.interactively)
         }
@@ -374,15 +376,8 @@ private struct OrderForm: View {
                     .font(.footnote)
                     .foregroundStyle(.red)
             }
-
-            if let trade = viewModel.confirmation {
-                TradeConfirmation(trade: trade) {
-                    withAnimation(.snappy) { viewModel.dismissConfirmation() }
-                }
-            }
         }
         .card()
-        .sensoryFeedback(.success, trigger: viewModel.lastTrade?.id)
         .sensoryFeedback(.error, trigger: viewModel.failureCount)
         .animation(.snappy, value: viewModel.side)
     }
@@ -536,74 +531,6 @@ private struct QuickAmountChip: View {
                 .background(Color(.tertiarySystemFill), in: Capsule())
         }
         .buttonStyle(.plain)
-    }
-}
-
-/// Receipt shown after a trade fills. Neutral background so it never reads as "buy" (green) or
-/// "sell" (red); only the side badge carries the color, matching the History rows.
-private struct TradeConfirmation: View {
-    let trade: Trade
-    let onDismiss: () -> Void
-
-    private var isBuy: Bool { trade.side == .buy }
-    private var sideColor: Color { isBuy ? .tradeGreen : .tradeRed }
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            // Header: status, time, close.
-            HStack(spacing: 6) {
-                Image(systemName: "checkmark.seal.fill")
-                    .foregroundStyle(.blue)
-                Text(L10n.Trade.orderFilled)
-                    .font(.subheadline.weight(.semibold))
-                Spacer()
-                Text(trade.executedAt.formatted(date: .omitted, time: .shortened))
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                Button(action: onDismiss) {
-                    Image(systemName: "xmark")
-                        .font(.caption.weight(.bold))
-                        .foregroundStyle(.secondary)
-                        .frame(width: 24, height: 24)
-                        .background(Color(.tertiarySystemFill), in: Circle())
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel(L10n.Trade.dismiss)
-            }
-
-            // What happened, in large type.
-            HStack(spacing: 12) {
-                Image(systemName: isBuy ? "arrow.down" : "arrow.up")
-                    .font(.subheadline.weight(.bold))
-                    .foregroundStyle(sideColor)
-                    .frame(width: 40, height: 40)
-                    .background(sideColor.opacity(0.15), in: Circle())
-                VStack(alignment: .leading, spacing: 0) {
-                    Text(isBuy ? L10n.Trade.bought : L10n.Trade.sold)
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                    Text(MoneyFormat.btc(trade.btcAmount))
-                        .font(.title3.weight(.semibold))
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.8)
-                }
-            }
-
-            Divider()
-
-            // The numbers, one per row.
-            VStack(spacing: 6) {
-                LabeledContent(L10n.Trade.price, value: MoneyFormat.usd(trade.price))
-                LabeledContent(isBuy ? L10n.Trade.totalPaid : L10n.Trade.totalReceived, value: MoneyFormat.usd(trade.usdAmount))
-            }
-            .font(.subheadline)
-        }
-        .monospacedDigit()
-        .padding(14)
-        .background(Color(.tertiarySystemFill), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
-        .transition(.opacity.combined(with: .move(edge: .bottom)))
-        // `.contain` (not `.combine`) keeps the Dismiss button reachable as its own VoiceOver element.
-        .accessibilityElement(children: .contain)
     }
 }
 

@@ -28,8 +28,7 @@ struct PortfolioView: View {
                             Task { await viewModel.market.retry() }
                         }
                     }
-                    valueCard
-                    allocationCard(wallet)
+                    summaryCard
                     balancesCard(wallet)
                 }
                 .padding()
@@ -50,47 +49,62 @@ struct PortfolioView: View {
         }
     }
 
-    // MARK: - Total value
+    // MARK: - Summary
 
-    private var valueCard: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            Text(L10n.Portfolio.totalValue)
-                .font(.subheadline.weight(.medium))
-                .foregroundStyle(.white.opacity(0.8))
+    /// Total value as the hero number, gain/loss since the start, how it is valued, and the allocation.
+    /// Plain system surfaces (no artwork), so it reads cleanly in light and dark mode.
+    private var summaryCard: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            VStack(alignment: .leading, spacing: 8) {
+                Text(L10n.Portfolio.totalValue)
+                    .font(.subheadline.weight(.medium))
+                    .foregroundStyle(.secondary)
 
-            Text(viewModel.totalValue.map(MoneyFormat.usd) ?? "—")
-                .font(.system(.largeTitle, design: .rounded, weight: .bold).monospacedDigit())  // scales with Dynamic Type
-                .foregroundStyle(.white)
-                .contentTransition(.numericText())
-                .animation(.snappy, value: viewModel.totalValue)
-                .minimumScaleFactor(0.6)
-                .lineLimit(1)
+                Text(viewModel.totalValue.map(MoneyFormat.usd) ?? "—")
+                    .font(.system(.largeTitle, design: .rounded, weight: .bold).monospacedDigit())  // scales with Dynamic Type
+                    .contentTransition(.numericText())
+                    .animation(.snappy, value: viewModel.totalValue)
+                    .minimumScaleFactor(0.6)
+                    .lineLimit(1)
 
-            if let pnl = viewModel.profitAndLoss {
-                HStack(spacing: 4) {
-                    Image(systemName: pnl.rawValue >= 0 ? "arrow.up.right" : "arrow.down.right")
-                    Text(L10n.Portfolio.profitAndLoss(MoneyFormat.signedUSD(pnl), MoneyFormat.signedPercent(pnl, of: Wallet.starting.usd)))
-                    Text(L10n.Portfolio.sinceStart)
-                        .opacity(0.8)
+                if let pnl = viewModel.profitAndLoss {
+                    profitAndLoss(pnl)
                 }
-                .font(.footnote.weight(.semibold).monospacedDigit())
-                .foregroundStyle(.white)
-                .padding(.horizontal, 10)
-                .padding(.vertical, 4)
-                .background(.white.opacity(0.18), in: Capsule())
-            }
 
-            valuationNote
-                .font(.caption)
-                .foregroundStyle(.white.opacity(0.75))
+                valuationNote
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+            }
+            .accessibilityElement(children: .combine)
+
+            if let share = viewModel.bitcoinShare {
+                Divider()
+                allocation(bitcoinShare: share)
+            }
         }
-        .padding(20)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(
-            LinearGradient(colors: [.indigo, .purple], startPoint: .topLeading, endPoint: .bottomTrailing),
-            in: RoundedRectangle(cornerRadius: 20, style: .continuous)
-        )
-        .accessibilityElement(children: .combine)
+        .card()
+    }
+
+    /// "↗ +$2.42 · +0.02%  since start", green for a gain and red for a loss.
+    private func profitAndLoss(_ pnl: USDCents) -> some View {
+        let isGain = pnl.rawValue >= 0
+        let color: Color = isGain ? .tradeGreen : .tradeRed
+        return HStack(spacing: 6) {
+            HStack(spacing: 4) {
+                Image(systemName: isGain ? "arrow.up.right" : "arrow.down.right")
+                Text(L10n.Portfolio.profitAndLoss(MoneyFormat.signedUSD(pnl),
+                                                  MoneyFormat.signedPercent(pnl, of: Wallet.starting.usd)))
+            }
+            .font(.subheadline.weight(.semibold).monospacedDigit())
+            .foregroundStyle(color)
+            .padding(.horizontal, 8)
+            .padding(.vertical, 3)
+            .background(color.opacity(0.12), in: Capsule())
+
+            Text(L10n.Portfolio.sinceStart)
+                .font(.subheadline)
+                .foregroundStyle(.secondary)
+        }
     }
 
     @ViewBuilder
@@ -108,30 +122,34 @@ struct PortfolioView: View {
 
     // MARK: - Allocation
 
-    @ViewBuilder
-    private func allocationCard(_ wallet: Wallet) -> some View {
-        if let share = viewModel.bitcoinShare {
-            VStack(alignment: .leading, spacing: 10) {
-                Text(L10n.Portfolio.allocation)
-                    .font(.headline)
+    /// Teal for dollars and orange for bitcoin: green is kept for "gain" so the two never get confused.
+    private static let dollarColor = Color.teal
+    private static let bitcoinColor = Color.orange
 
-                GeometryReader { proxy in
-                    HStack(spacing: 3) {
-                        Capsule().fill(Color.green.gradient)
+    private func allocation(bitcoinShare share: Double) -> some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text(L10n.Portfolio.allocation)
+                .font(.subheadline.weight(.semibold))
+
+            GeometryReader { proxy in
+                HStack(spacing: 3) {
+                    if share < 1 {
+                        Capsule().fill(Self.dollarColor.gradient)
                             .frame(width: max(proxy.size.width * (1 - share) - 1.5, 0))
-                        Capsule().fill(Color.orange.gradient)
+                    }
+                    if share > 0 {
+                        Capsule().fill(Self.bitcoinColor.gradient)
                     }
                 }
-                .frame(height: 10)
-                .accessibilityHidden(true)
-
-                HStack {
-                    legend(L10n.Common.usDollars, share: 1 - share, color: .green)
-                    Spacer()
-                    legend(L10n.Common.bitcoin, share: share, color: .orange)
-                }
             }
-            .card()
+            .frame(height: 8)
+            .accessibilityHidden(true)
+
+            HStack {
+                legend(L10n.Common.usDollars, share: 1 - share, color: Self.dollarColor)
+                Spacer()
+                legend(L10n.Common.bitcoin, share: share, color: Self.bitcoinColor)
+            }
         }
     }
 
@@ -152,12 +170,12 @@ struct PortfolioView: View {
     private func balancesCard(_ wallet: Wallet) -> some View {
         VStack(spacing: 14) {
             BalanceRow(
-                symbol: "dollarsign", gradient: [.green, .mint],
+                symbol: "dollarsign", gradient: [Self.dollarColor, .mint],
                 title: L10n.Common.usDollars, amount: MoneyFormat.usd(wallet.usd), detail: nil
             )
             Divider()
             BalanceRow(
-                symbol: "bitcoinsign", gradient: [.orange, .yellow],
+                symbol: "bitcoinsign", gradient: [Self.bitcoinColor, .yellow],
                 title: L10n.Common.bitcoin, amount: MoneyFormat.btc(wallet.btc),
                 detail: viewModel.bitcoinValue.map { L10n.Common.approximately(MoneyFormat.usd($0)) }
             )

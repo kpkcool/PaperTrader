@@ -20,8 +20,9 @@ final class TradeViewModel {
     var unit: OrderAmount.Unit = .usd
 
     private(set) var isExecuting = false
-    /// The last successful trade, shown as a confirmation with its locked price.
-    private(set) var lastTrade: Trade?
+    /// Confirms a filled order with its locked execution price. A toast (not a card in the form) so it
+    /// is seen without scrolling; the trade itself is kept in History.
+    var toast: Toast?
     private(set) var errorMessage: String?
     /// Bumped on every failed order, so the view can play an error haptic.
     private(set) var failureCount = 0
@@ -62,17 +63,6 @@ final class TradeViewModel {
             return portfolio.loadFailed ? L10n.Trade.portfolioUnavailable : L10n.Trade.loadingPortfolio
         }
         return nil
-    }
-
-    /// The trade the user closed the confirmation for. Kept separate from `lastTrade`, which also drives
-    /// the success haptic: clearing `lastTrade` would count as a change and buzz again.
-    private var dismissedTradeID: UUID?
-
-    /// `lastTrade`, while it is still the newest trade (a reset from Settings removes it) and not dismissed.
-    var confirmation: Trade? {
-        guard let lastTrade, lastTrade.id != dismissedTradeID,
-              portfolio.portfolio?.trades.first?.id == lastTrade.id else { return nil }
-        return lastTrade
     }
 
     /// Live price minus the open of the first candle on the chart (about one hour ago).
@@ -132,10 +122,6 @@ final class TradeViewModel {
         }
     }
 
-    func dismissConfirmation() {
-        dismissedTradeID = lastTrade?.id
-    }
-
     func sideChanged() {
         errorMessage = nil
     }
@@ -190,8 +176,9 @@ final class TradeViewModel {
         defer { isExecuting = false }
 
         do throws(OrderError) {
-            lastTrade = try await portfolio.placeOrder(side: side, amount: amount, at: tick)
+            let trade = try await portfolio.placeOrder(side: side, amount: amount, at: tick)
             amountText = ""
+            toast = Toast(message: Self.filledMessage(for: trade), style: .success)
         } catch {
             fail(error.message)
         }
@@ -202,6 +189,16 @@ final class TradeViewModel {
     private func fail(_ message: String) {
         errorMessage = message
         failureCount += 1
+    }
+
+    /// "Bought 0.00741604 BTC at $47,405.34": what was filled and at which (locked) price.
+    private static func filledMessage(for trade: Trade) -> String {
+        let bitcoin = MoneyFormat.btc(trade.btcAmount)
+        let price = MoneyFormat.usd(trade.price)
+        return switch trade.side {
+        case .buy: L10n.Trade.boughtToast(bitcoin, price)
+        case .sell: L10n.Trade.soldToast(bitcoin, price)
+        }
     }
 
     /// `value × percent / 100`, rounded down, split so the multiplication cannot overflow.

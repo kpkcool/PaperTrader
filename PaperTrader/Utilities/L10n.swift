@@ -116,13 +116,12 @@ nonisolated enum L10n {
         static var portfolioUnavailable: String { String(localized: "trade.order.waiting.portfolioUnavailable", comment: "Shown on the disabled button") }
         static var loadingPortfolio: String { String(localized: "trade.order.waiting.loadingPortfolio", comment: "Shown on the disabled button") }
         static var noLivePriceError: String { String(localized: "trade.order.error.noLivePrice", comment: "Error under the form") }
-        static var orderFilled: String { String(localized: "trade.receipt.title", comment: "Receipt title") }
-        static var dismiss: String { String(localized: "trade.receipt.dismiss", comment: "VoiceOver label of the close button") }
-        static var bought: String { String(localized: "trade.receipt.bought") }
-        static var sold: String { String(localized: "trade.receipt.sold") }
-        static var price: String { String(localized: "trade.receipt.price") }
-        static var totalPaid: String { String(localized: "trade.receipt.totalPaid") }
-        static var totalReceived: String { String(localized: "trade.receipt.totalReceived") }
+        static func boughtToast(_ bitcoin: String, _ price: String) -> String {
+            String(format: String(localized: "trade.toast.bought", comment: "Order filled: bitcoin amount, then price"), bitcoin, price)
+        }
+        static func soldToast(_ bitcoin: String, _ price: String) -> String {
+            String(format: String(localized: "trade.toast.sold", comment: "Order filled: bitcoin amount, then price"), bitcoin, price)
+        }
     }
 
     /// The Portfolio screen.
