@@ -182,15 +182,7 @@ private struct PriceHeader: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack(spacing: 10) {
-                Image(systemName: "bitcoinsign")
-                    .font(.headline.weight(.bold))
-                    .foregroundStyle(.white)
-                    .frame(width: 36, height: 36)
-                    .background(
-                        LinearGradient(colors: [.orange, .yellow], startPoint: .bottomLeading, endPoint: .topTrailing),
-                        in: Circle()
-                    )
-                    .accessibilityHidden(true)
+                AssetIcon(asset: .bitcoin)
                 VStack(alignment: .leading, spacing: 0) {
                     Text(L10n.Common.bitcoin)
                         .font(.headline)
@@ -243,7 +235,9 @@ private struct PriceHeader: View {
                     .accessibilityHidden(true)
             }
         }
-        .card()
+        // On the page, not in a card: the price leads the screen, like an exchange app.
+        .padding(.horizontal, 4)
+        .frame(maxWidth: .infinity, alignment: .leading)
         .accessibilityElement(children: .combine)
         .accessibilityLabel(accessibilityText)
     }

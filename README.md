@@ -1,58 +1,188 @@
 # PaperTrader
 
-A BTC/USD paper trading simulator for iOS (Swift 6, SwiftUI, iOS 17+).
+A paper trading simulator for **Bitcoin / US dollar** on iOS. It shows the live Binance market and
+lets you buy and sell with a pretend balance of **$10,000**. No real money is used: every trade is
+simulated and saved on the device.
 
-> Work in progress. Build/run steps, architecture and edge cases will be filled in as the project develops.
+Native **Swift 6 + SwiftUI**, iOS 17+, iPhone and iPad. No third-party dependencies.
+
+<!--
+## Screenshots
+
+Add the images to docs/screenshots/ and remove this comment.
+
+| Trade | Portfolio | History | Settings |
+|---|---|---|---|
+| ![Trade](docs/screenshots/trade.png) | ![Portfolio](docs/screenshots/portfolio.png) | ![History](docs/screenshots/history.png) | ![Settings](docs/screenshots/settings.png) |
+-->
+
+## What it does
+
+- **Live chart.** On launch, 1-minute candles are loaded from the Binance REST API and drawn as a
+  candlestick (K-line) chart. A WebSocket stream then keeps the price ticking and updates the latest candle.
+- **Trading.** You start with $10,000 and 0 BTC. Buy or Sell executes a market order on the device,
+  at the exact live price from the WebSocket at the moment you tap. Trades make no network calls.
+- **Safe wallets.** Each trade debits one wallet and credits the other in a single database save:
+  either both change, or neither does.
+- **Live portfolio.** Total value = USD balance + BTC balance × live price, updated with every tick,
+  with the gain or loss since the start.
+- **History.** Every trade, newest first: side, amount, price, total and time.
+- **Kept on the device.** Wallets and history are stored with SwiftData and survive app restarts.
+- **US dollars everywhere.** Binance quotes `BTCUSDT`; the app always shows USD.
 
 ## Requirements
 
-- Xcode 16 or later (Swift 6 toolchain)
-- iOS 17.0+ (iPhone and iPad)
+- Xcode 26 or later (Swift 6.2)
+- iOS 17.0 or later, iPhone or iPad (simulator or device)
+- An internet connection for market data. See [Region note](#region-note).
 
-## Build & run
+## Build and run
 
-1. Open `PaperTrader.xcodeproj` in Xcode.
-2. Select the `PaperTrader` scheme and an iOS 17+ simulator or device.
-3. Run (⌘R).
+1. Clone the repository and open `PaperTrader.xcodeproj`.
+2. Select the **PaperTrader** scheme and an iPhone or iPad simulator.
+3. Press **⌘R**.
 
-## Running tests
+No API key or setup is needed. Binance's market data endpoints are public. To run on a real device,
+choose your own team under *Signing & Capabilities*.
 
-Core logic (money math, trading engine) is tested with Swift Testing and runs in seconds, no simulator needed:
+## Run the tests
 
-```bash
-cd Packages/PaperTraderCore
-swift test
+| What | How | Runs |
+|---|---|---|
+| Core logic: money, engine, Binance decoding, market feed, persistence, trading service | `cd Packages/PaperTraderCore && swift test` | on the Mac in seconds, no simulator |
+| App: formatters and Trade view model | Xcode, PaperTrader scheme, **⌘U** | simulator |
+| UI smoke test: every tab opens | Xcode, PaperTrader scheme, **⌘U** | simulator |
+
+There are 86 tests in total: 77 in the package (Swift Testing), 8 app unit tests and 1 UI test.
+Networking is tested with a fake transport and a fake socket, and persistence with an in-memory
+store, so the tests never touch the real network or the real database.
+
+## Architecture in one minute
+
+```mermaid
+flowchart TD
+    UI["App target (SwiftUI)<br/>Views · ViewModels · Stores"]
+    UC["UseCases<br/>TradingService (actor)"]
+    DOM["Domain<br/>Models · Money types · TradingEngine · Protocols"]
+    DATA["DataLayer<br/>Binance REST + WebSocket · SwiftData · Connectivity"]
+    UI --> UC
+    UI --> DOM
+    UC --> DOM
+    DATA -. implements protocols .-> DOM
+    UI -. wires in .-> DATA
 ```
 
-The same tests can be run in Xcode by selecting the `PaperTraderCore` package scheme and pressing ⌘U.
+- The app is **Clean Architecture + MVVM**. All business logic lives in a local Swift package,
+  `PaperTraderCore`, split into three modules: **Domain**, **DataLayer** and **UseCases**.
+- **Domain** has the rules and depends on nothing but Foundation. The compiler enforces this,
+  because each layer is a separate module.
+- The **app target** only shows things. Views have no logic; view models map Core state to what
+  the screen shows.
+- The package plays the same role as a **Kotlin Multiplatform shared module**: the same split
+  between shared logic and platform UI, done natively in Swift.
+
+The full explanation, with every flow step by step, is in **[ARCHITECTURE.md](ARCHITECTURE.md)**.
+
+## Key decisions
+
+| Decision | Why |
+|---|---|
+| **Native Swift / SwiftUI** | The recruiter confirmed a fully native app is acceptable. It shows platform depth, and the shared-module idea is kept through the local package. |
+| **Local Swift package for Core** | Same role as a KMP shared module. Layers are separate modules, so the compiler stops the UI or Domain from reaching into networking or the database. `swift test` runs the core tests in seconds. |
+| **Money as integers, never `Double`** | USD is stored as cents and BTC as satoshis (`Int64`), each with its own type so they can't be mixed up. Binance price strings are parsed straight into cents. Conversions use 128-bit intermediate maths so they can't overflow, and rounding never favours the user. |
+| **Pure `TradingEngine`** | Wallet + side + amount + price in, new wallet + trade (or a typed error) out. No I/O, so every rule is unit tested. |
+| **`TradingService` actor** | Orders run one at a time, and an `isBusy` guard covers actor re-entrancy, so a double tap can never spend the same balance twice. The price is locked at the tap. |
+| **SwiftData behind a protocol** | First-party, no dependencies. Each trade is one save (wallets and ledger row together, rolled back on failure). The versioned schema allows future migrations. The protocol keeps the database swappable, for example with GRDB. |
+| **Swift 6 strict concurrency** | Live price stream, REST and trades all touch shared state. The compiler rules out data races. |
+| **`AsyncStream` for live state** | Core publishes snapshots; view models read them in `.task {}`, which cancels automatically when the view goes away. |
+| **Swift Charts** | The candlestick chart is built with `RuleMark` wicks and `RectangleMark` bodies. No chart library. |
+
+## Edge cases handled
+
+**Network and live data**
+- **Offline at launch:** shows the saved portfolio, valued at the last known price, with an offline
+  banner, plus the cached chart if there is one. It reconnects by itself when the network returns.
+- **WebSocket drops or goes silent:** reconnects with exponential backoff and jitter (1 s, 2 s,
+  4 s … up to 30 s). A silent socket is detected by a 10-second receive timeout.
+- **After reconnecting:** reloads the candles to fill the gap, merged by open time with no duplicates.
+- **Binance blocked (HTTP 451 / 403):** switches to the `binance.vision` fallback hosts. If those
+  fail too, it shows "Market data unavailable in your region".
+- **Network changes:** reacts at once through `NWPathMonitor`, and also probes every 10 s in case
+  the monitor misses a change.
+- **Background / foreground:** closes the socket in the background, then reconnects and refreshes
+  the chart on return.
+- **Flaky connections:** the banner waits 5 s before showing "Reconnecting…" and says
+  "Live prices delayed" after 30 s, so short blips don't flicker on screen.
+
+**Trading**
+- **Stale price guard:** Buy and Sell are disabled when the last price is more than 5 s old, with
+  "Waiting for live price…" shown on the button. The service checks again when the order runs.
+- **Validation:** amount greater than zero, enough balance, at most 2 decimals for USD and 8 for
+  BTC, minimum order $1. Each failure has a clear message.
+- **Atomic execution:** wallets and the ledger row are written in one save, and rolled back if it fails.
+- **Double-tap protection:** orders are serialised by the actor, and the button is disabled while
+  an order runs.
+- **Locked price:** the order executes at the price shown when the user tapped. The confirmation
+  toast shows that price.
+- **Quick amounts:** 25 %, 50 %, 75 % and Max of the balance being spent, always rounded down.
+- **Enter in USD or BTC:** switching the unit converts the typed amount at the live price.
+
+**Data**
+- **First launch:** the wallet is created with $10,000 and 0 BTC exactly once.
+- **Reset account:** in Settings, after a confirmation alert.
+- **Storage failure:** if the database can't open, the app still works in memory and warns the user.
+- **Schema versioning:** `VersionedSchema` + `SchemaMigrationPlan` are ready for future changes.
+
+**UI**
+- Loading, empty, error and offline states on every screen.
+- The price turns green or red with each tick.
+- Dark mode (the default) and light mode, switchable in Settings.
+- Dynamic Type, VoiceOver labels on prices, the chart and buttons, and haptics on trades.
+- iPhone (portrait) and iPad (side-by-side Trade layout).
+- Every string is in a String Catalog (`Localizable.xcstrings`) behind typed `L10n` accessors.
+
+## Region note
+
+Binance is blocked in some countries, for example the US. The app first tries `api.binance.com` and
+`stream.binance.com`, then falls back to `data-api.binance.vision` and `data-stream.binance.vision`.
+If both are blocked on your network, use a VPN.
+
+## Assumptions
+
+- No trading fees and no slippage: a market order fills completely at the locked live price.
+- Minimum order is $1.00. USD amounts have up to 2 decimals and BTC amounts up to 8.
+- 1-minute candles; the chart shows the last 60.
+- USDT is treated as USD (1 USDT = $1) and labelled USD everywhere.
+- One local account per device. There is no login and nothing syncs to a server.
+
+## Known limitations and future improvements
+
+- One market (BTC/USD) and one interval (1 minute). An interval picker and pinch-to-zoom would be next.
+- Market orders only. Limit and stop orders would need an order book and a fill engine.
+- No crash reporting or analytics. A production release would add them, with user consent.
+- No Home Screen widget yet. It could show the portfolio value through an App Group.
+- US English only. Adding a language needs only the String Catalog, no code changes.
 
 ## Project structure
 
 ```
-PaperTrader/                 App target: SwiftUI views and view models only
-Packages/PaperTraderCore/    Local Swift package, the app's "shared module"
-  Sources/Domain/            Models, money types, TradingEngine (Foundation only)
-  Sources/Data/              DataLayer module: Binance REST/WebSocket, SwiftData, connectivity
-  Sources/UseCases/          TradingService actor and other use cases
-  Tests/DomainTests/         Swift Testing unit tests
+PaperTrader/                     App target (SwiftUI only)
+  App/                           @main, AppContainer (dependency wiring), RootView (tabs, lifecycle)
+  Stores/                        MarketStore, PortfolioStore: observable app-wide state
+  Features/Trade|Portfolio|History|Settings/   One View + one ViewModel per screen
+  Components/                    CandlestickChart, ConnectionBanner, Toast, AssetIcon, Card
+  Utilities/                     MoneyFormat, L10n, ErrorMessages, AppAppearance
+  Localizable.xcstrings          Every user-facing string
+  PrivacyInfo.xcprivacy          Privacy manifest
+Packages/PaperTraderCore/        Local Swift package = the shared module
+  Sources/Domain/                Models, money types, TradingEngine, repository protocols
+  Sources/Data/                  DataLayer: Binance REST + WebSocket, SwiftData, connectivity, cache
+  Sources/UseCases/              TradingService, LastPriceRecorder
+  Tests/                         DomainTests, DataLayerTests, UseCasesTests
+PaperTraderTests/, PaperTraderUITests/   App unit tests and UI test
 ```
 
-The business logic lives in a local Swift package rather than the app target. It plays the same role as a Kotlin Multiplatform shared module: the UI depends on it, never the other way round, and separate targets let the compiler enforce the layers (`Domain` cannot import networking or persistence).
+## AI usage
 
-## Key decisions
-
-### Money is stored as integers, never `Double`
-- USD is stored as cents (`USDCents`), BTC as satoshis (`Satoshis`, 1 BTC = 100,000,000), and the price as cents per 1 BTC (`Price`), all `Int64`. Separate types mean dollars and bitcoin cannot be mixed up by accident.
-- Binance price strings such as `"97123.45000000"` are parsed digit by digit straight into cents, never through `Double`, so no binary rounding error can enter.
-- Conversions (`sats × price ÷ 100,000,000`) compute the intermediate product in 128 bits, so they cannot overflow midway; a result too large for `Int64` returns a typed error instead of crashing.
-- Rounding rule: whatever the user receives is rounded down, whatever the user pays is rounded up. A trade can never create money out of rounding.
-- `Decimal` is used only to format amounts for display.
-
-### Trading engine is pure
-`TradingEngine` takes a wallet, side, amount and the locked live price, and returns the new wallet plus the trade, or a typed `TradeError` (invalid amount, too many decimals, below the $1.00 minimum, insufficient balance, overflow). It does no I/O, so every rule is unit tested.
-
-### Swift 6 language mode (strict concurrency) on every target
-The app combines a live WebSocket price stream, a REST candle fetch and user-initiated trades that move money between two wallets. The worst bug in that setup is a data race on wallet state (e.g. a double tap spending the same balance twice). Swift 6 mode makes the compiler reject unsafe cross-thread access, and order execution is serialized through an actor.
-
-### App target defaults to `@MainActor` isolation
-The app target uses `SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor` (Xcode's default for new app targets). This is deliberate: the app target contains only SwiftUI views and `@Observable` view models, which must run on the main actor anyway. All business logic, networking and persistence live in the `PaperTraderCore` Swift package, which does **not** use this default, so its isolation (actors, `Sendable` types, `nonisolated` code) is written out explicitly and checked by the compiler.
+AI coding tools were used for help during development. All code was reviewed, tested and
+understood, and every design decision can be explained.

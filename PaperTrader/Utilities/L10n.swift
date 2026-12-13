@@ -140,7 +140,8 @@ nonisolated enum L10n {
             String(format: String(localized: "portfolio.valuation.offline", comment: "Price, then date and time"), price, date)
         }
         static var waitingForPrice: String { String(localized: "portfolio.valuation.waiting") }
-        static var allocation: String { String(localized: "portfolio.allocation", comment: "Card title") }
+        static var assets: String { String(localized: "portfolio.assets", comment: "Section title above the list of assets") }
+        static var availableToTrade: String { String(localized: "portfolio.asset.availableToTrade", comment: "Under US dollars in the assets list") }
     }
 
     /// The History screen.
@@ -152,8 +153,10 @@ nonisolated enum L10n {
         static var startTrading: String { String(localized: "history.empty.startTrading", comment: "Button: opens the Trade tab") }
         static var today: String { String(localized: "history.section.today", comment: "Section header") }
         static var yesterday: String { String(localized: "history.section.yesterday", comment: "Section header") }
-        static func totalAtPrice(_ total: String, _ price: String) -> String {
-            String(format: String(localized: "history.row.totalAtPrice", comment: "Total in USD, then price per bitcoin"), total, price)
+        static var boughtBitcoin: String { String(localized: "history.row.bought", comment: "Trade row title") }
+        static var soldBitcoin: String { String(localized: "history.row.sold", comment: "Trade row title") }
+        static func timeAndPrice(_ time: String, _ price: String) -> String {
+            String(format: String(localized: "history.row.timeAndPrice", comment: "Trade time, then price per bitcoin"), time, price)
         }
         static func boughtAccessibility(_ bitcoin: String, _ total: String, _ price: String, _ date: String) -> String {
             String(format: String(localized: "history.row.accessibility.bought", comment: "VoiceOver: bitcoin amount, total, price, date"), bitcoin, total, price, date)

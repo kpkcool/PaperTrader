@@ -656,14 +656,38 @@
         }
       }
     },
-    "history.row.totalAtPrice" : {
-      "comment" : "Total in USD, then price per bitcoin",
+    "history.row.bought" : {
+      "comment" : "Trade row title",
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%1$@ at %2$@"
+            "value" : "Bought Bitcoin"
+          }
+        }
+      }
+    },
+    "history.row.sold" : {
+      "comment" : "Trade row title",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sold Bitcoin"
+          }
+        }
+      }
+    },
+    "history.row.timeAndPrice" : {
+      "comment" : "Trade time, then price per bitcoin",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ · at %2$@"
           }
         }
       }
@@ -692,14 +716,26 @@
         }
       }
     },
-    "portfolio.allocation" : {
-      "comment" : "Card title",
+    "portfolio.asset.availableToTrade" : {
+      "comment" : "Under US dollars in the assets list",
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Allocation"
+            "value" : "Available to trade"
+          }
+        }
+      }
+    },
+    "portfolio.assets" : {
+      "comment" : "Section title above the list of assets",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Assets"
           }
         }
       }

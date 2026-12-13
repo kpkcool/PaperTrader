@@ -45,7 +45,15 @@ struct RootView: View {
                 .tabItem { Label(L10n.Tab.trade, systemImage: "chart.line.uptrend.xyaxis") }
                 .tag(AppTab.trade)
 
-            PortfolioView(viewModel: portfolioViewModel)
+            PortfolioView(
+                viewModel: portfolioViewModel,
+                onTrade: { side in
+                    tradeViewModel.side = side
+                    tradeViewModel.sideChanged()
+                    selectedTab = .trade
+                },
+                onShowHistory: { selectedTab = .history }
+            )
                 .tabItem { Label(L10n.Tab.portfolio, systemImage: "wallet.pass") }
                 .tag(AppTab.portfolio)
 

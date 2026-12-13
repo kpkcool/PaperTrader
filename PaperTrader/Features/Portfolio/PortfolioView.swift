@@ -6,9 +6,17 @@
 import Domain
 import SwiftUI
 
-/// Balances, live total value, allocation and profit/loss against the $10,000 start.
+/// The wallet home: total balance and gain/loss against the $10,000 start, quick actions,
+/// and the assets held with their live value.
 struct PortfolioView: View {
     let viewModel: PortfolioViewModel
+    /// Opens the Trade tab with this side selected.
+    var onTrade: (TradeSide) -> Void = { _ in }
+    /// Opens the History tab.
+    var onShowHistory: () -> Void = {}
+
+    /// The balance is the hero of the screen: larger than a large title, and still scaled by Dynamic Type.
+    @ScaledMetric(relativeTo: .largeTitle) private var balanceSize: CGFloat = 42
 
     var body: some View {
         NavigationStack {
@@ -22,17 +30,17 @@ struct PortfolioView: View {
     private var content: some View {
         if let wallet = viewModel.wallet {
             ScrollView {
-                VStack(spacing: 16) {
+                VStack(spacing: 28) {
                     if let notice = viewModel.market.notice {
                         ConnectionBanner(notice: notice) {
                             Task { await viewModel.market.retry() }
                         }
                     }
-                    summaryCard
-                    balancesCard(wallet)
+                    walletCard
+                    assetsSection(wallet)
                 }
                 .padding()
-                // On iPad, keep the cards a readable width instead of stretching edge to edge.
+                // On iPad, keep the content a readable width instead of stretching edge to edge.
                 .frame(maxWidth: 700)
                 .frame(maxWidth: .infinity)
             }
@@ -49,40 +57,65 @@ struct PortfolioView: View {
         }
     }
 
-    // MARK: - Summary
+    // MARK: - Wallet card
 
-    /// Total value as the hero number, gain/loss since the start, how it is valued, and the allocation.
-    /// Plain system surfaces (no artwork), so it reads cleanly in light and dark mode.
-    private var summaryCard: some View {
-        VStack(alignment: .leading, spacing: 16) {
-            VStack(alignment: .leading, spacing: 8) {
-                Text(L10n.Portfolio.totalValue)
-                    .font(.subheadline.weight(.medium))
-                    .foregroundStyle(.secondary)
-
-                Text(viewModel.totalValue.map(MoneyFormat.usd) ?? "—")
-                    .font(.system(.largeTitle, design: .rounded, weight: .bold).monospacedDigit())  // scales with Dynamic Type
-                    .contentTransition(.numericText())
-                    .animation(.snappy, value: viewModel.totalValue)
-                    .minimumScaleFactor(0.6)
-                    .lineLimit(1)
-
-                if let pnl = viewModel.profitAndLoss {
-                    profitAndLoss(pnl)
-                }
-
-                valuationNote
-                    .font(.footnote)
-                    .foregroundStyle(.secondary)
-            }
-            .accessibilityElement(children: .combine)
-
-            if let share = viewModel.bitcoinShare {
-                Divider()
-                allocation(bitcoinShare: share)
-            }
+    /// Balance and quick actions on one card: the card surface with a faint accent glow from the top
+    /// and a fine accent border. Minimal, and the same look on light and dark backgrounds.
+    private var walletCard: some View {
+        let shape = RoundedRectangle(cornerRadius: 28, style: .continuous)
+        return VStack(spacing: 24) {
+            balanceHeader
+            quickActions
         }
-        .card()
+        .padding(.vertical, 24)
+        .padding(.horizontal, 16)
+        .frame(maxWidth: .infinity)
+        .background {
+            shape
+                .fill(Color(.secondarySystemGroupedBackground))
+                .overlay {
+                    shape.fill(
+                        LinearGradient(colors: [Color.accentColor.opacity(0.16), .clear],
+                                       startPoint: .top, endPoint: .center)
+                    )
+                }
+        }
+        .overlay {
+            shape.strokeBorder(
+                LinearGradient(colors: [Color.accentColor.opacity(0.55), Color.accentColor.opacity(0.08)],
+                               startPoint: .topLeading, endPoint: .bottomTrailing),
+                lineWidth: 1
+            )
+        }
+    }
+
+    // MARK: - Balance
+
+    /// Centred on the page, without a card, like a wallet's home screen.
+    private var balanceHeader: some View {
+        VStack(spacing: 8) {
+            Text(L10n.Portfolio.totalValue)
+                .font(.subheadline.weight(.medium))
+                .foregroundStyle(.secondary)
+
+            Text(viewModel.totalValue.map(MoneyFormat.usd) ?? "—")
+                .font(.system(size: balanceSize, weight: .bold, design: .rounded).monospacedDigit())
+                .contentTransition(.numericText())
+                .animation(.snappy, value: viewModel.totalValue)
+                .minimumScaleFactor(0.5)
+                .lineLimit(1)
+
+            if let pnl = viewModel.profitAndLoss {
+                profitAndLoss(pnl)
+            }
+
+            valuationNote
+                .font(.footnote)
+                .foregroundStyle(.secondary)
+                .multilineTextAlignment(.center)
+        }
+        .frame(maxWidth: .infinity)
+        .accessibilityElement(children: .combine)
     }
 
     /// "↗ +$2.42 · +0.02%  since start", green for a gain and red for a loss.
@@ -120,17 +153,67 @@ struct PortfolioView: View {
         }
     }
 
-    // MARK: - Allocation
+    // MARK: - Quick actions
 
-    /// Teal for dollars and orange for bitcoin: green is kept for "gain" so the two never get confused.
+    private var quickActions: some View {
+        HStack(spacing: 36) {
+            QuickActionButton(title: L10n.Common.buy, systemImage: "arrow.down") { onTrade(.buy) }
+            QuickActionButton(title: L10n.Common.sell, systemImage: "arrow.up") { onTrade(.sell) }
+            QuickActionButton(title: L10n.Tab.history, systemImage: "clock.arrow.circlepath", action: onShowHistory)
+        }
+        .frame(maxWidth: .infinity)
+    }
+
+    // MARK: - Assets
+
+    private func assetsSection(_ wallet: Wallet) -> some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text(L10n.Portfolio.assets)
+                .font(.title3.weight(.semibold))
+                .padding(.horizontal, 4)
+
+            VStack(spacing: 16) {
+                if let share = viewModel.bitcoinShare {
+                    allocation(bitcoinShare: share)
+                    Divider()
+                }
+                AssetRow(
+                    asset: .bitcoin,
+                    title: L10n.Common.bitcoin,
+                    subtitle: bitcoinPriceText,
+                    value: viewModel.bitcoinValue.map(MoneyFormat.usd) ?? "—",
+                    amount: MoneyFormat.btc(wallet.btc)
+                )
+                Divider()
+                AssetRow(
+                    asset: .usDollar,
+                    title: L10n.Common.usDollars,
+                    subtitle: Text(L10n.Portfolio.availableToTrade).foregroundStyle(.secondary),
+                    value: MoneyFormat.usd(wallet.usd),
+                    amount: nil
+                )
+            }
+            .card()
+        }
+    }
+
+    /// Bitcoin's live price, green or red with the last tick; grey when it is only the last known price.
+    private var bitcoinPriceText: Text {
+        guard let tick = viewModel.valuationTick else { return Text(verbatim: "—").foregroundStyle(.secondary) }
+        let price = Text(MoneyFormat.usd(tick.price))
+        guard viewModel.isLivePrice else { return price.foregroundStyle(.secondary) }
+        return switch viewModel.market.priceDirection {
+        case .up: price.foregroundStyle(Color.tradeGreen)
+        case .down: price.foregroundStyle(Color.tradeRed)
+        case .unchanged: price.foregroundStyle(.secondary)
+        }
+    }
+
     private static let dollarColor = Color.teal
     private static let bitcoinColor = Color.orange
 
     private func allocation(bitcoinShare share: Double) -> some View {
         VStack(alignment: .leading, spacing: 10) {
-            Text(L10n.Portfolio.allocation)
-                .font(.subheadline.weight(.semibold))
-
             GeometryReader { proxy in
                 HStack(spacing: 3) {
                     if share < 1 {
@@ -164,50 +247,59 @@ struct PortfolioView: View {
         .font(.footnote)
         .accessibilityElement(children: .combine)
     }
+}
 
-    // MARK: - Balances
+/// A round accent-coloured button with a label under it, as on a wallet's home screen.
+private struct QuickActionButton: View {
+    let title: String
+    let systemImage: String
+    let action: () -> Void
 
-    private func balancesCard(_ wallet: Wallet) -> some View {
-        VStack(spacing: 14) {
-            BalanceRow(
-                symbol: "dollarsign", gradient: [Self.dollarColor, .mint],
-                title: L10n.Common.usDollars, amount: MoneyFormat.usd(wallet.usd), detail: nil
-            )
-            Divider()
-            BalanceRow(
-                symbol: "bitcoinsign", gradient: [Self.bitcoinColor, .yellow],
-                title: L10n.Common.bitcoin, amount: MoneyFormat.btc(wallet.btc),
-                detail: viewModel.bitcoinValue.map { L10n.Common.approximately(MoneyFormat.usd($0)) }
-            )
+    @ScaledMetric(relativeTo: .body) private var diameter: CGFloat = 50
+
+    var body: some View {
+        Button(action: action) {
+            VStack(spacing: 8) {
+                Image(systemName: systemImage)
+                    .font(.title3.weight(.semibold))
+                    .foregroundStyle(.white)
+                    .frame(width: diameter, height: diameter)
+                    .background(Color.accentColor.gradient, in: Circle())
+                Text(title)
+                    .font(.footnote.weight(.medium))
+                    .foregroundStyle(.primary)
+            }
         }
-        .card()
+        .buttonStyle(.plain)
+        .accessibilityLabel(title)
     }
 }
 
-private struct BalanceRow: View {
-    let symbol: String
-    let gradient: [Color]
+/// Icon, name and subtitle on the left; value and amount held on the right.
+private struct AssetRow: View {
+    let asset: AssetIcon.Asset
     let title: String
-    let amount: String
-    let detail: String?
+    let subtitle: Text
+    let value: String
+    let amount: String?
 
     var body: some View {
         HStack(spacing: 12) {
-            Image(systemName: symbol)
-                .font(.headline.weight(.bold))
-                .foregroundStyle(.white)
-                .frame(width: 36, height: 36)
-                .background(LinearGradient(colors: gradient, startPoint: .bottomLeading, endPoint: .topTrailing), in: Circle())
-                .accessibilityHidden(true)
-            Text(title)
-                .font(.body.weight(.medium))
-            Spacer()
-            VStack(alignment: .trailing, spacing: 2) {
-                Text(amount)
+            AssetIcon(asset: asset)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title)
                     .font(.body.weight(.semibold))
-                if let detail {
-                    Text(detail)
-                        .font(.caption)
+                subtitle
+                    .font(.subheadline)
+                    .monospacedDigit()
+            }
+            Spacer(minLength: 8)
+            VStack(alignment: .trailing, spacing: 2) {
+                Text(value)
+                    .font(.body.weight(.semibold))
+                if let amount {
+                    Text(amount)
+                        .font(.subheadline)
                         .foregroundStyle(.secondary)
                 }
             }

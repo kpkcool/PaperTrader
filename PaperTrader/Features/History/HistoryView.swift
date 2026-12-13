@@ -79,13 +79,15 @@ private struct TradeRow: View {
                 .accessibilityHidden(true)
 
             VStack(alignment: .leading, spacing: 2) {
-                Text(isBuy ? L10n.Common.buy : L10n.Common.sell)
-                    .font(.headline)
-                // Time only: the day is in the section header.
-                Text(trade.executedAt.formatted(date: .omitted, time: .standard))
+                Text(isBuy ? L10n.History.boughtBitcoin : L10n.History.soldBitcoin)
+                    .font(.body.weight(.semibold))
+                // Time only (the day is in the section header), then the execution price.
+                Text(L10n.History.timeAndPrice(trade.executedAt.formatted(date: .omitted, time: .shortened),
+                                               MoneyFormat.usd(trade.price)))
                     .font(.caption)
                     .foregroundStyle(.secondary)
                     .lineLimit(1)
+                    .minimumScaleFactor(0.8)
             }
 
             Spacer()
@@ -96,7 +98,8 @@ private struct TradeRow: View {
                     .foregroundStyle(isBuy ? .tradeGreen : .tradeRed)
                     .lineLimit(1)
                     .minimumScaleFactor(0.8)
-                Text(L10n.History.totalAtPrice(MoneyFormat.usd(trade.usdAmount), MoneyFormat.usd(trade.price)))
+                // What the wallet paid or received in dollars: "−$2,500.00" for a buy, "+$2,500.00" for a sell.
+                Text(MoneyFormat.signedUSD(isBuy ? USDCents(-trade.usdAmount.rawValue) : trade.usdAmount))
                     .font(.caption)
                     .foregroundStyle(.secondary)
                     .lineLimit(1)
