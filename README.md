@@ -6,15 +6,19 @@ simulated and saved on the device.
 
 Native **Swift 6 + SwiftUI**, iOS 17+, iPhone and iPad. No third-party dependencies.
 
-<!--
+## Demo
+
+▶️ **[Watch the 35-second demo](docs/images/demo.mp4)**: launch and live price, a buy with its
+confirmation, the live portfolio, switching to light mode, the trade history, and a sell.
+
 ## Screenshots
 
-Add the images to docs/images/screenshots/ and remove this comment.
+| Trade | Portfolio | History | Settings | Offline |
+|---|---|---|---|---|
+| ![Trade](docs/images/screenshots/trade.png) | ![Portfolio](docs/images/screenshots/portfolio.png) | ![History](docs/images/screenshots/history.png) | ![Settings](docs/images/screenshots/settings.png) | ![Offline](docs/images/screenshots/offline.png) |
 
-| Trade | Portfolio | History | Settings |
-|---|---|---|---|
-| ![Trade](docs/images/screenshots/trade.png) | ![Portfolio](docs/images/screenshots/portfolio.png) | ![History](docs/images/screenshots/history.png) | ![Settings](docs/images/screenshots/settings.png) |
--->
+The **Offline** screenshot shows network loss: a clear banner, the price greyed out as the last known
+price, the cached chart, and trading paused until a live price returns.
 
 ## What it does
 
