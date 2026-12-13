@@ -28,7 +28,7 @@ struct DecimalParserTests {
     }
 
     @Test("Rejects anything that is not a plain decimal number",
-          arguments: ["", " ", ".", "abc", "1.2.3", "-5", "+5", "1e5", "1,000.00", "12.3x", "٣"])
+          arguments: ["", " ", ".", "abc", "1.2.3", "-5", "+5", "1e5", "1,000.00", "12.3x", "1.23x", "٣"])
     func rejectsInvalidFormat(text: String) {
         #expect(throws: DecimalParser.Failure.invalidFormat) {
             try DecimalParser.minorUnits(from: text, decimalPlaces: 2, extraDigits: .reject)

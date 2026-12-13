@@ -95,7 +95,9 @@ public actor BinanceMarketFeed: MarketRepository {
 
     public func stop() {
         // Going to the background: keep the latest chart, including candles streamed since the last load.
-        cache.save(snapshot.candles, at: snapshot.lastTick?.receivedAt ?? now())
+        // Stamp it with when the data is from, not when we went to the background: after an offline launch
+        // the candles are still the old cached ones, and must not be labelled "updated just now" next time.
+        cache.save(snapshot.candles, at: snapshot.lastTick?.receivedAt ?? snapshot.historyUpdatedAt ?? now())
         Self.log.info("Stopped (app in background)")
         connectivityTask?.cancel()
         connectivityTask = nil
@@ -235,7 +237,14 @@ public actor BinanceMarketFeed: MarketRepository {
             let history = try await rest.fetchCandles()
             let loadedAt = now()
             publishFromConnection {
-                $0.candles = CandleSeries.merge($0.candles, with: history, limit: config.candleLimit)
+                var candles = CandleSeries.merge($0.candles, with: history, limit: config.candleLimit)
+                // While streaming, the socket's version of the current minute is newer than the REST response
+                // (which may be a second or two old), so keep it: the last candle must never step back.
+                if let tick = $0.lastTick, !tick.isStale(at: loadedAt, maxAge: Self.liveCandleMaxAge),
+                   let live = $0.candles.last {
+                    candles = CandleSeries.merge(candles, with: [live], limit: config.candleLimit)
+                }
+                $0.candles = candles
                 $0.historyError = nil
                 $0.historyUpdatedAt = loadedAt
             }
@@ -264,6 +273,8 @@ public actor BinanceMarketFeed: MarketRepository {
 
     /// While live, how often to retry a history load that failed.
     private static let historyRetryInterval: TimeInterval = 10
+    /// A streamed candle this fresh is newer than any REST history loaded at the same time.
+    private static let liveCandleMaxAge: TimeInterval = 5
 
     private func consumeMessages(from socket: any WebSocketConnection, url: URL) async -> ConnectionResult {
         var result = ConnectionResult()

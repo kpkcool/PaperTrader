@@ -102,11 +102,14 @@ public actor TradingService {
 
         do {
             try await repository.reset()
-            let reloaded = try await repository.load()
-            portfolio = reloaded
-            return reloaded
         } catch {
             throw .saveFailed
         }
+        // The reset is saved. Its result is known ($10,000, no trades), so it is built here rather than
+        // reloaded: a failing reload must not report an error for a reset that already happened.
+        // The last known price is kept, like the database keeps it.
+        let fresh = PortfolioSnapshot(wallet: .starting, trades: [], lastKnownPrice: portfolio?.lastKnownPrice)
+        portfolio = fresh
+        return fresh
     }
 }

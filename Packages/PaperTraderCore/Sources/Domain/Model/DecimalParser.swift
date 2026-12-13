@@ -39,6 +39,8 @@ public enum DecimalParser {
 
         if fractionPart.count > decimalPlaces {
             let extra = fractionPart.dropFirst(decimalPlaces)
+            // Digits first: "1.23x" is not a number at all, which matters more than its decimal places.
+            guard extra.allSatisfy(isASCIIDigit) else { throw .invalidFormat }
             switch extraDigits {
             case .truncate:
                 break
@@ -48,8 +50,6 @@ public enum DecimalParser {
                     throw .tooManyDecimalPlaces(max: decimalPlaces)
                 }
             }
-            // The dropped digits must still be digits ("1.23x" is not a number).
-            guard extra.allSatisfy(isASCIIDigit) else { throw .invalidFormat }
             fractionPart = fractionPart.prefix(decimalPlaces)
         }
 
